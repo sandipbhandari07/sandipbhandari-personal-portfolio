@@ -17,7 +17,7 @@ export interface CinemaReel {
 
 export const SCENE_CONFIG = {
   USE_CUSTOM_BLENDER_GLB: false,
-  CUSTOM_GLB_PATH: '/models/cinema-theater.glb',
+  CUSTOM_GLB_PATH: './models/cinema-theater.glb',
 };
 
 export const VIP_SEAT_POSITION: [number, number, number] = [0, 2.42, 4.65];
