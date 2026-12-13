@@ -30,17 +30,18 @@ export function ReelDock({
   };
 
   return (
-    <div className="pointer-events-auto flex flex-col items-center gap-2">
-      {/* Subtle scroll prompt */}
-      <div className="hidden items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 font-mono text-[10px] text-[var(--ink-muted)] backdrop-blur-md sm:inline-flex">
+    <div className="pointer-events-auto flex max-w-full flex-col items-center gap-2">
+      {/* Subtle scroll/swipe prompt */}
+      <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 font-mono text-[10px] text-[var(--ink-muted)] backdrop-blur-md">
         <Mouse className="h-3 w-3 text-[var(--accent-ink)]" />
-        <span>SCROLL TO CHANGE SCREEN · DRAG TO LOOK AROUND SEAT</span>
+        <span className="hidden sm:inline">SCROLL TO CHANGE SCREEN · DRAG TO LOOK AROUND SEAT</span>
+        <span className="sm:hidden">SWIPE OR TAP REELS · TAP SCREEN FOR DETAILS</span>
       </div>
 
       {/* Main Futuristic Reel Scrubber */}
       <nav
         aria-label="Cinema reels"
-        className="cinema-glass flex items-center gap-1 rounded-2xl p-1.5 sm:gap-1.5 sm:p-2"
+        className="cinema-glass flex max-w-[calc(100vw-1.25rem)] items-center gap-1 rounded-2xl p-1.5 sm:max-w-none sm:gap-1.5 sm:p-2"
       >
         {/* Play / Pause Cinema Demo Toggle */}
         <button

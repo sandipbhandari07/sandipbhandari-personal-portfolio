@@ -60,30 +60,30 @@ export function SimpleReaderView({
   );
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] pb-24 pt-24 text-[var(--ink)]">
-      <div className="mx-auto max-w-5xl space-y-20 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-[var(--bg)] pb-20 pt-20 text-[var(--ink)] sm:pb-24 sm:pt-24">
+      <div className="mx-auto max-w-5xl space-y-14 px-4 sm:space-y-20 sm:px-6 lg:px-8">
         {/* 00 · HERO */}
-        <section className="grid items-center gap-10 md:grid-cols-12">
-          <div className="space-y-5 md:col-span-7">
-            <span className="inline-flex items-center gap-2 rounded-full bg-[var(--accent-soft)] px-3.5 py-1 font-mono text-xs font-semibold text-[var(--accent-ink)]">
-              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+        <section className="grid items-center gap-8 md:grid-cols-12 md:gap-10">
+          <div className="order-2 space-y-4 sm:space-y-5 md:order-1 md:col-span-7">
+            <span className="inline-flex items-center gap-2 rounded-full bg-[var(--accent-soft)] px-3 py-1 font-mono text-[11px] font-semibold text-[var(--accent-ink)] sm:px-3.5 sm:text-xs">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500 animate-pulse" />
               {PORTFOLIO.profile.availabilityText}
             </span>
-            <h1 className="font-[var(--font-display)] text-4xl font-bold tracking-tight text-[var(--ink)] sm:text-5xl">
+            <h1 className="font-[var(--font-display)] text-3xl font-bold tracking-tight text-[var(--ink)] sm:text-5xl">
               {PORTFOLIO.profile.name}
             </h1>
-            <p className="text-lg font-semibold text-[var(--accent-ink)]">
+            <p className="text-base font-semibold text-[var(--accent-ink)] sm:text-lg">
               {PORTFOLIO.profile.title}
             </p>
-            <p className="text-base leading-7 text-[var(--ink-secondary)]">
+            <p className="text-sm leading-7 text-[var(--ink-secondary)] sm:text-base">
               {PORTFOLIO.profile.shortIntro}
             </p>
 
-            <div className="flex flex-wrap gap-3 pt-2">
+            <div className="grid grid-cols-2 gap-2.5 pt-2 sm:flex sm:flex-wrap sm:gap-3">
               <button
                 type="button"
                 onClick={onSwitchTo3D}
-                className="inline-flex h-10 items-center gap-2 rounded-xl bg-[var(--accent)] px-5 text-xs font-semibold text-white dark:text-slate-950 transition-opacity hover:opacity-90 cursor-pointer"
+                className="col-span-2 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-5 text-xs font-semibold text-white dark:text-slate-950 transition-opacity hover:opacity-90 cursor-pointer sm:col-span-1 sm:h-10"
               >
                 <Film className="h-4 w-4" />
                 Open 3D Cinema Seat
@@ -91,7 +91,7 @@ export function SimpleReaderView({
               <a
                 href={PORTFOLIO.profile.cvUrl}
                 download={PORTFOLIO.profile.cvFilename}
-                className="inline-flex h-10 items-center gap-2 rounded-xl bg-[var(--amber-bg)] px-5 text-xs font-semibold text-white dark:text-slate-950 transition-opacity hover:opacity-90"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[var(--amber-bg)] px-4 text-xs font-semibold text-white dark:text-slate-950 transition-opacity hover:opacity-90 sm:h-10 sm:px-5"
               >
                 <Download className="h-4 w-4" />
                 Download CV
@@ -100,7 +100,7 @@ export function SimpleReaderView({
                 href={PORTFOLIO.profile.cvUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex h-10 items-center gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-4 text-xs font-medium text-[var(--ink)] hover:border-[var(--accent)]"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-4 text-xs font-medium text-[var(--ink)] hover:border-[var(--accent)] sm:h-10"
               >
                 <Eye className="h-4 w-4" />
                 Preview PDF
@@ -108,14 +108,14 @@ export function SimpleReaderView({
             </div>
           </div>
 
-          <div className="md:col-span-5">
-            <div className="cinema-glass mx-auto max-w-[290px] overflow-hidden rounded-2xl">
+          <div className="order-1 md:order-2 md:col-span-5">
+            <div className="cinema-glass mx-auto max-w-[220px] overflow-hidden rounded-2xl sm:max-w-[290px]">
               <img
                 src={PORTFOLIO.profile.photoUrl}
                 alt={PORTFOLIO.profile.name}
                 className="aspect-[4/5] w-full object-cover object-top"
               />
-              <div className="flex items-center justify-between px-4 py-3 font-mono text-xs text-[var(--ink-muted)]">
+              <div className="flex items-center justify-between px-3.5 py-2.5 font-mono text-[11px] text-[var(--ink-muted)] sm:px-4 sm:py-3 sm:text-xs">
                 <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink)]">
                   <MapPin className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
                   {PORTFOLIO.profile.location}
@@ -383,6 +383,11 @@ export function SimpleReaderView({
               aria-hidden="true"
               className="pointer-events-none absolute left-10 right-10 top-5 hidden h-0.5 bg-gradient-to-r from-[var(--accent)]/40 via-[var(--accent)] to-[var(--amber-bg)] md:block"
             />
+            {/* Vertical connecting track on mobile */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-10 left-5 top-5 w-0.5 bg-gradient-to-b from-[var(--accent)]/40 via-[var(--accent)] to-[var(--amber-bg)] md:hidden"
+            />
 
             <div className="grid gap-6 md:grid-cols-3">
               {educationJourney.map((edu, idx) => {
@@ -543,28 +548,28 @@ export function SimpleReaderView({
               Let&apos;s work together
             </h2>
           </div>
-          <div className="flex flex-wrap gap-2.5 text-xs font-medium">
+          <div className="flex w-full flex-col gap-2.5 text-xs font-medium sm:w-auto sm:flex-row sm:flex-wrap">
             <a
               href={`mailto:${PORTFOLIO.profile.email}`}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 py-2 text-[var(--ink)] hover:border-[var(--accent)]"
+              className="inline-flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-[var(--ink)] hover:border-[var(--accent)] sm:py-2"
             >
-              <Mail className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
-              {PORTFOLIO.profile.email}
+              <Mail className="h-3.5 w-3.5 shrink-0 text-[var(--accent-ink)]" />
+              <span className="break-all">{PORTFOLIO.profile.email}</span>
             </a>
             <a
               href={`tel:${PORTFOLIO.profile.phone.replace(/\s+/g, '')}`}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 py-2 text-[var(--ink)] hover:border-[var(--accent)]"
+              className="inline-flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-[var(--ink)] hover:border-[var(--accent)] sm:py-2"
             >
-              <Phone className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
+              <Phone className="h-3.5 w-3.5 shrink-0 text-[var(--accent-ink)]" />
               {PORTFOLIO.profile.phone}
             </a>
             <a
               href={PORTFOLIO.profile.website}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 py-2 text-[var(--ink)] hover:border-[var(--accent)]"
+              className="inline-flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-[var(--ink)] hover:border-[var(--accent)] sm:py-2"
             >
-              <Globe className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
+              <Globe className="h-3.5 w-3.5 shrink-0 text-[var(--accent-ink)]" />
               sandipbhandari07.com.np
             </a>
           </div>

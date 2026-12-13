@@ -36,7 +36,11 @@ function ExposureController({ isLight }: { isLight: boolean }) {
 }
 
 function SeatedCameraRig() {
-  const { camera, gl } = useThree();
+  const { camera, gl, size } = useThree();
+  const isPortraitMobile = size.width < 768 && size.width < size.height;
+
+  // Desktop stays 100% locked to VIP_SEAT_POSITION & fov 56;
+  // Portrait mobile adjusts FOV & seat row back cleanly so the entire wide cinema screen is legible.
   const basePos = useRef(new THREE.Vector3(...VIP_SEAT_POSITION));
   const baseLook = useRef(new THREE.Vector3(...VIP_SEAT_LOOK_AT));
   const currentLook = useRef(new THREE.Vector3(...VIP_SEAT_LOOK_AT));
@@ -47,9 +51,25 @@ function SeatedCameraRig() {
   const lastPointer = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
-    camera.position.set(...VIP_SEAT_POSITION);
-    camera.lookAt(...VIP_SEAT_LOOK_AT);
-  }, [camera]);
+    const persp = camera as THREE.PerspectiveCamera;
+    if (isPortraitMobile) {
+      basePos.current.set(0, 2.75, 7.15);
+      baseLook.current.set(0, 3.2, -7.45);
+      if (persp.isPerspectiveCamera) {
+        persp.fov = 74;
+        persp.updateProjectionMatrix();
+      }
+    } else {
+      basePos.current.set(...VIP_SEAT_POSITION);
+      baseLook.current.set(...VIP_SEAT_LOOK_AT);
+      if (persp.isPerspectiveCamera) {
+        persp.fov = 56;
+        persp.updateProjectionMatrix();
+      }
+    }
+    camera.position.copy(basePos.current);
+    camera.lookAt(baseLook.current);
+  }, [camera, isPortraitMobile]);
 
   useEffect(() => {
     const dom = gl.domElement;

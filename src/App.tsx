@@ -32,7 +32,11 @@ export function App() {
   const [projectIndex, setProjectIndex] = useState(0);
   const [modalProject, setModalProject] = useState<ProjectItem | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
-  const [readerMode, setReaderMode] = useState(false);
+  // Mobile opens in Simple View first; PC/desktop opens directly in 3D Cinema Seat View
+  const [readerMode, setReaderMode] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return window.innerWidth < 768;
+  });
 
   // Auto-play live Cinema Demo mode (plays profile reel automatically like a theater!)
   const [demoPlaying, setDemoPlaying] = useState(true);
@@ -202,20 +206,24 @@ export function App() {
       {/* Minimalist Futuristic Top Control Bar */}
       <header className="pointer-events-none fixed inset-x-0 top-0 z-30 p-3 sm:p-4">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2">
-          {/* Brand Pill */}
+            {/* Brand Pill */}
           <button
             type="button"
             onClick={() => {
-              setReaderMode(false);
-              selectZoneManual('lobby');
+              if (window.innerWidth >= 768) {
+                setReaderMode(false);
+                selectZoneManual('lobby');
+              } else {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }
             }}
-            className="cinema-glass pointer-events-auto flex items-center gap-2.5 rounded-xl px-3.5 py-2 text-left transition-colors hover:border-[var(--accent)] cursor-pointer"
+            className="cinema-glass pointer-events-auto flex min-w-0 items-center gap-2 rounded-xl px-2.5 py-1.5 text-left transition-colors hover:border-[var(--accent)] cursor-pointer sm:gap-2.5 sm:px-3.5 sm:py-2"
           >
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent-soft)] font-mono text-xs font-bold text-[var(--accent-ink)]">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] font-mono text-xs font-bold text-[var(--accent-ink)]">
               SB
             </span>
-            <div className="leading-tight">
-              <p className="font-[var(--font-display)] text-sm font-bold text-[var(--ink)]">
+            <div className="min-w-0 leading-tight">
+              <p className="truncate font-[var(--font-display)] text-xs font-bold text-[var(--ink)] sm:text-sm">
                 {PORTFOLIO.profile.name}
               </p>
               <p className="hidden font-mono text-[10px] text-[var(--ink-muted)] sm:block">
