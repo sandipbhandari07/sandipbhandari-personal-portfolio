@@ -1,0 +1,575 @@
+import { useMemo } from 'react';
+import {
+  ArrowRight,
+  Award,
+  Briefcase,
+  CheckCircle2,
+  Download,
+  Eye,
+  Film,
+  Flag,
+  Globe,
+  GraduationCap,
+  Mail,
+  MapPin,
+  Medal,
+  Phone,
+  Sparkles,
+} from 'lucide-react';
+import type { ThemeMode } from '@/config/scene';
+import { PORTFOLIO, type ProjectItem } from '@/data/portfolio';
+import { SkillBrandBadge } from '@/components/ui/SkillBrandBadge';
+
+interface SimpleReaderViewProps {
+  theme: ThemeMode;
+  onOpenProject: (project: ProjectItem) => void;
+  onSwitchTo3D: () => void;
+}
+
+export function SimpleReaderView({
+  theme,
+  onOpenProject,
+  onSwitchTo3D,
+}: SimpleReaderViewProps) {
+  const isLight = theme === 'light';
+
+  // Chronological Start → End Experience Journey (2023 -> Present)
+  const experienceJourney = useMemo(() => {
+    const order = ['lafugo', 'corpola', 'blackboard', 'anoop'];
+    const items = PORTFOLIO.timeline.filter(
+      (t) => t.kind === 'Work' || t.kind === 'Internship',
+    );
+    return items.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  }, []);
+
+  // Chronological Start → Graduation Education Journey (2016 -> 2024)
+  const educationJourney = useMemo(() => {
+    const order = ['slc', 'plus2', 'bca'];
+    const items = PORTFOLIO.timeline.filter((t) => t.kind === 'Education');
+    return items.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  }, []);
+
+  const certifications = useMemo(
+    () => PORTFOLIO.timeline.filter((t) => t.kind === 'Certification'),
+    [],
+  );
+
+  const achievements = useMemo(
+    () => PORTFOLIO.timeline.filter((t) => t.kind === 'Achievement'),
+    [],
+  );
+
+  return (
+    <div className="min-h-screen bg-[var(--bg)] pb-24 pt-24 text-[var(--ink)]">
+      <div className="mx-auto max-w-5xl space-y-20 px-4 sm:px-6 lg:px-8">
+        {/* 00 · HERO */}
+        <section className="grid items-center gap-10 md:grid-cols-12">
+          <div className="space-y-5 md:col-span-7">
+            <span className="inline-flex items-center gap-2 rounded-full bg-[var(--accent-soft)] px-3.5 py-1 font-mono text-xs font-semibold text-[var(--accent-ink)]">
+              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+              {PORTFOLIO.profile.availabilityText}
+            </span>
+            <h1 className="font-[var(--font-display)] text-4xl font-bold tracking-tight text-[var(--ink)] sm:text-5xl">
+              {PORTFOLIO.profile.name}
+            </h1>
+            <p className="text-lg font-semibold text-[var(--accent-ink)]">
+              {PORTFOLIO.profile.title}
+            </p>
+            <p className="text-base leading-7 text-[var(--ink-secondary)]">
+              {PORTFOLIO.profile.shortIntro}
+            </p>
+
+            <div className="flex flex-wrap gap-3 pt-2">
+              <button
+                type="button"
+                onClick={onSwitchTo3D}
+                className="inline-flex h-10 items-center gap-2 rounded-xl bg-[var(--accent)] px-5 text-xs font-semibold text-white dark:text-slate-950 transition-opacity hover:opacity-90 cursor-pointer"
+              >
+                <Film className="h-4 w-4" />
+                Open 3D Cinema Seat
+              </button>
+              <a
+                href={PORTFOLIO.profile.cvUrl}
+                download={PORTFOLIO.profile.cvFilename}
+                className="inline-flex h-10 items-center gap-2 rounded-xl bg-[var(--amber-bg)] px-5 text-xs font-semibold text-white dark:text-slate-950 transition-opacity hover:opacity-90"
+              >
+                <Download className="h-4 w-4" />
+                Download CV
+              </a>
+              <a
+                href={PORTFOLIO.profile.cvUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex h-10 items-center gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-4 text-xs font-medium text-[var(--ink)] hover:border-[var(--accent)]"
+              >
+                <Eye className="h-4 w-4" />
+                Preview PDF
+              </a>
+            </div>
+          </div>
+
+          <div className="md:col-span-5">
+            <div className="cinema-glass mx-auto max-w-[290px] overflow-hidden rounded-2xl">
+              <img
+                src={PORTFOLIO.profile.photoUrl}
+                alt={PORTFOLIO.profile.name}
+                className="aspect-[4/5] w-full object-cover object-top"
+              />
+              <div className="flex items-center justify-between px-4 py-3 font-mono text-xs text-[var(--ink-muted)]">
+                <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink)]">
+                  <MapPin className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
+                  {PORTFOLIO.profile.location}
+                </span>
+                <span>NEPAL</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 01 · ABOUT */}
+        <section className="space-y-5">
+          <div>
+            <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[var(--accent-ink)]">
+              01 · About
+            </p>
+            <h2 className="mt-1 font-[var(--font-display)] text-2xl font-bold text-[var(--ink)]">
+              {PORTFOLIO.about.headline}
+            </h2>
+          </div>
+
+          <div className="grid gap-5 md:grid-cols-12">
+            <div className="cinema-glass rounded-2xl p-6 sm:p-7 space-y-4 md:col-span-7">
+              <p className="text-sm leading-7 text-[var(--ink-secondary)] sm:text-[15px]">
+                {PORTFOLIO.about.intro}
+              </p>
+              <p className="text-sm leading-7 text-[var(--ink-muted)]">
+                {PORTFOLIO.about.philosophy}
+              </p>
+            </div>
+            <div className="space-y-3 md:col-span-5">
+              {PORTFOLIO.about.pillars.map((pillar) => (
+                <div key={pillar.label} className="cinema-glass rounded-2xl p-4 sm:p-5">
+                  <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-ink)]">
+                    {pillar.label}
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                    {pillar.text}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* 02 · SKILLS WITH BRAND LOGOS & DUAL-THEME COLORS */}
+        <section className="space-y-6">
+          <div>
+            <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[var(--accent-ink)]">
+              02 · Technical Skills
+            </p>
+            <h2 className="mt-1 font-[var(--font-display)] text-2xl font-bold text-[var(--ink)]">
+              Stack, Tools &amp; Capabilities
+            </h2>
+          </div>
+
+          <div className="grid gap-5 md:grid-cols-2">
+            {PORTFOLIO.skillGroups.map((group) => (
+              <div key={group.name} className="cinema-glass rounded-2xl p-6 space-y-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 className="font-[var(--font-display)] text-base font-bold text-[var(--ink)]">
+                      {group.name}
+                    </h3>
+                    <p className="mt-0.5 text-xs text-[var(--ink-muted)]">{group.description}</p>
+                  </div>
+                  <span className="rounded-md bg-[var(--accent-soft)] px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--accent-ink)]">
+                    {group.skills.length}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap gap-2.5">
+                  {group.skills.map((skill) => (
+                    <SkillBrandBadge key={skill} name={skill} theme={theme} />
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* 03 · PROJECTS */}
+        <section className="space-y-6">
+          <div>
+            <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[var(--accent-ink)]">
+              03 · Projects
+            </p>
+            <h2 className="mt-1 font-[var(--font-display)] text-2xl font-bold text-[var(--ink)]">
+              Featured Engineering Work
+            </h2>
+          </div>
+
+          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+            {PORTFOLIO.projects.map((p) => {
+              const pAccent = isLight ? p.accentLight : p.accentDark;
+              return (
+                <article
+                  key={p.id}
+                  className="cinema-glass flex flex-col rounded-2xl p-6 transition-transform hover:-translate-y-0.5"
+                >
+                  <div className="flex items-center justify-between font-mono text-[11px] font-semibold">
+                    <span style={{ color: pAccent }}>{p.category}</span>
+                    <span className="font-normal text-[var(--ink-muted)]">{p.period}</span>
+                  </div>
+                  <h3 className="mt-2.5 font-[var(--font-display)] text-lg font-bold text-[var(--ink)]">
+                    {p.shortTitle}
+                  </h3>
+                  <p className="mt-0.5 text-xs font-medium text-[var(--ink-muted)]">{p.subtitle}</p>
+                  <p className="mt-3 flex-1 text-sm leading-relaxed text-[var(--ink-secondary)]">
+                    {p.summary}
+                  </p>
+                  <div className="mt-4 flex flex-wrap gap-1.5">
+                    {p.technologies.slice(0, 4).map((t) => (
+                      <span
+                        key={t}
+                        className="rounded-md bg-[var(--surface-subtle)] px-2 py-0.5 font-mono text-[11px] text-[var(--ink-secondary)]"
+                      >
+                        {t}
+                      </span>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onOpenProject(p)}
+                    className="mt-5 inline-flex items-center gap-1.5 border-t border-[var(--border)] pt-3.5 text-xs font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer"
+                  >
+                    Inspect Project Details
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* 04 · SEPARATE EXPERIENCE JOURNEY (START -> PRESENT) */}
+        <section className="space-y-8">
+          <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+            <div>
+              <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[var(--accent-ink)]">
+                04 · Experience Journey
+              </p>
+              <h2 className="mt-1 font-[var(--font-display)] text-2xl font-bold text-[var(--ink)]">
+                Career Path — Start to Present
+              </h2>
+            </div>
+            <span className="inline-flex items-center gap-1.5 font-mono text-xs text-[var(--ink-muted)]">
+              <Flag className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
+              2023 → Present
+            </span>
+          </div>
+
+          <div className="relative">
+            {/* Start Badge */}
+            <div className="mb-6 flex items-center gap-3">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-1 font-mono text-[11px] font-semibold text-[var(--ink-secondary)]">
+                <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
+                JOURNEY START · FEB 2023
+              </span>
+            </div>
+
+            {/* Vertical Connected Journey Track */}
+            <div className="relative space-y-6 pl-8 sm:pl-11 before:absolute before:bottom-4 before:left-[15px] before:top-2 before:w-0.5 before:bg-gradient-to-b before:from-[var(--accent)]/40 before:via-[var(--accent)] before:to-emerald-500">
+              {experienceJourney.map((item, idx) => (
+                <article key={item.id} className="relative">
+                  {/* Numbered Journey Node */}
+                  <span
+                    className={`absolute -left-8 sm:-left-11 top-5 flex h-8 w-8 items-center justify-center rounded-full border-2 font-mono text-[11px] font-bold shadow-sm ${
+                      item.current
+                        ? 'border-emerald-500 bg-emerald-500 text-white'
+                        : 'border-[var(--accent)] bg-[var(--bg)] text-[var(--accent-ink)]'
+                    }`}
+                  >
+                    0{idx + 1}
+                  </span>
+
+                  <div
+                    className={`cinema-glass rounded-2xl p-5 sm:p-6 transition-all ${
+                      item.current ? 'ring-1 ring-emerald-500/40' : ''
+                    }`}
+                  >
+                    <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-start">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-[var(--accent-ink)]">
+                            <Briefcase className="h-3 w-3" />
+                            {item.kind}
+                          </span>
+                          {item.current && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                              CURRENT ROLE
+                            </span>
+                          )}
+                        </div>
+                        <h3 className="mt-2 font-[var(--font-display)] text-lg font-bold text-[var(--ink)]">
+                          {item.title}
+                        </h3>
+                        <p className="mt-0.5 text-sm font-medium text-[var(--accent-ink)]">
+                          {item.organization}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-col items-start text-xs text-[var(--ink-muted)] sm:items-end">
+                        <span className="font-mono font-semibold text-[var(--ink-secondary)]">
+                          {item.period}
+                        </span>
+                        {item.location && (
+                          <span className="mt-1 inline-flex items-center gap-1">
+                            <MapPin className="h-3 w-3" />
+                            {item.location}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {item.highlights && item.highlights.length > 0 && (
+                      <ul className="mt-4 space-y-2 border-t border-[var(--border)] pt-4">
+                        {item.highlights.map((h, i) => (
+                          <li
+                            key={i}
+                            className="flex items-start gap-2.5 text-sm leading-relaxed text-[var(--ink-secondary)]"
+                          >
+                            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-ink)]" />
+                            <span>{h}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
+
+            {/* Destination Cap */}
+            <div className="mt-6 flex items-center gap-3">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                <Sparkles className="h-3.5 w-3.5" />
+                CONTINUING FORWARD · PRESENT
+              </span>
+            </div>
+          </div>
+        </section>
+
+        {/* 05 · SEPARATE EDUCATION JOURNEY (START -> GRADUATION) */}
+        <section className="space-y-8">
+          <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+            <div>
+              <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[var(--accent-ink)]">
+                05 · Education Journey
+              </p>
+              <h2 className="mt-1 font-[var(--font-display)] text-2xl font-bold text-[var(--ink)]">
+                Academic Milestones — 2016 to 2024
+              </h2>
+            </div>
+            <span className="inline-flex items-center gap-1.5 font-mono text-xs text-[var(--ink-muted)]">
+              <GraduationCap className="h-4 w-4 text-[var(--accent-ink)]" />
+              SLC → +2 → BCA Graduate
+            </span>
+          </div>
+
+          <div className="relative">
+            {/* Horizontal connecting track on desktop */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute left-10 right-10 top-5 hidden h-0.5 bg-gradient-to-r from-[var(--accent)]/40 via-[var(--accent)] to-[var(--amber-bg)] md:block"
+            />
+
+            <div className="grid gap-6 md:grid-cols-3">
+              {educationJourney.map((edu, idx) => {
+                const isFinal = idx === educationJourney.length - 1;
+                return (
+                  <article key={edu.id} className="relative flex flex-col">
+                    {/* Milestone Step Header */}
+                    <div className="mb-4 flex items-center gap-3">
+                      <span
+                        className={`relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 font-mono text-xs font-bold shadow-sm ${
+                          isFinal
+                            ? 'border-[var(--accent)] bg-[var(--accent)] text-white dark:text-slate-950'
+                            : 'border-[var(--accent)] bg-[var(--bg)] text-[var(--accent-ink)]'
+                        }`}
+                      >
+                        0{idx + 1}
+                      </span>
+                      <span className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[var(--ink-secondary)]">
+                        {edu.period}
+                      </span>
+                    </div>
+
+                    <div
+                      className={`cinema-glass flex flex-1 flex-col rounded-2xl p-6 ${
+                        isFinal ? 'ring-1 ring-[var(--accent)]/40' : ''
+                      }`}
+                    >
+                      <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--accent-ink)]">
+                        {idx === 0
+                          ? 'Foundation'
+                          : idx === 1
+                            ? 'Higher Secondary'
+                            : 'University Degree'}
+                      </span>
+                      <h3 className="mt-2 font-[var(--font-display)] text-base font-bold text-[var(--ink)]">
+                        {edu.title}
+                      </h3>
+                      <p className="mt-1 text-sm font-medium text-[var(--ink-secondary)]">
+                        {edu.organization}
+                      </p>
+                      {edu.subtitle && (
+                        <div className="mt-3 inline-flex w-fit rounded-lg bg-[var(--accent-soft)] px-2.5 py-1 font-mono text-xs font-semibold text-[var(--accent-ink)]">
+                          {edu.subtitle}
+                        </div>
+                      )}
+                      {edu.highlights && edu.highlights.length > 0 && (
+                        <p className="mt-4 border-t border-[var(--border)] pt-3 text-xs leading-relaxed text-[var(--ink-muted)]">
+                          {edu.highlights[0]}
+                        </p>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* 06 · SEPARATE CERTIFICATIONS & ACHIEVEMENTS */}
+        <section className="space-y-8">
+          <div>
+            <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[var(--amber)]">
+              06 · Certifications &amp; Achievements
+            </p>
+            <h2 className="mt-1 font-[var(--font-display)] text-2xl font-bold text-[var(--ink)]">
+              Recognitions, Certifications &amp; Honours
+            </h2>
+          </div>
+
+          <div className="grid gap-6 md:grid-cols-2">
+            {/* Certifications Column */}
+            <div className="cinema-glass rounded-2xl p-6 space-y-5">
+              <div className="flex items-center justify-between border-b border-[var(--border)] pb-3.5">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-ink)]">
+                    <Award className="h-4.5 w-4.5" />
+                  </span>
+                  <div>
+                    <h3 className="font-[var(--font-display)] text-base font-bold text-[var(--ink)]">
+                      Certifications
+                    </h3>
+                    <p className="text-xs text-[var(--ink-muted)]">Verified credentials</p>
+                  </div>
+                </div>
+                <span className="font-mono text-xs font-semibold text-[var(--accent-ink)]">
+                  {certifications.length}
+                </span>
+              </div>
+
+              <ul className="space-y-3">
+                {certifications.map((cert) => (
+                  <li
+                    key={cert.id}
+                    className="flex items-start justify-between gap-4 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4"
+                  >
+                    <div>
+                      <p className="text-sm font-semibold text-[var(--ink)]">{cert.title}</p>
+                      {cert.organization && cert.organization !== 'Certification' && (
+                        <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+                          {cert.organization}
+                        </p>
+                      )}
+                    </div>
+                    <span className="shrink-0 rounded-md bg-[var(--surface)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--ink-secondary)]">
+                      {cert.period}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Honours & Achievements Column */}
+            <div className="cinema-glass rounded-2xl p-6 space-y-5">
+              <div className="flex items-center justify-between border-b border-[var(--border)] pb-3.5">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--amber-soft)] text-[var(--amber)]">
+                    <Medal className="h-4.5 w-4.5" />
+                  </span>
+                  <div>
+                    <h3 className="font-[var(--font-display)] text-base font-bold text-[var(--ink)]">
+                      Honours &amp; Achievements
+                    </h3>
+                    <p className="text-xs text-[var(--ink-muted)]">Competitions &amp; leadership</p>
+                  </div>
+                </div>
+                <span className="font-mono text-xs font-semibold text-[var(--amber)]">
+                  {achievements.length}
+                </span>
+              </div>
+
+              <ul className="space-y-3">
+                {achievements.map((ach) => (
+                  <li
+                    key={ach.id}
+                    className="flex items-start justify-between gap-4 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4"
+                  >
+                    <div>
+                      <p className="text-sm font-semibold text-[var(--ink)]">{ach.title}</p>
+                      <p className="mt-0.5 text-xs text-[var(--ink-muted)]">{ach.organization}</p>
+                    </div>
+                    <span className="shrink-0 rounded-md bg-[var(--surface)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--ink-secondary)]">
+                      {ach.period}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        {/* 07 · CONTACT */}
+        <section className="cinema-glass flex flex-wrap items-center justify-between gap-4 rounded-2xl p-6 sm:p-7">
+          <div>
+            <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[var(--accent-ink)]">
+              07 · Contact
+            </p>
+            <h2 className="mt-1 font-[var(--font-display)] text-xl font-bold text-[var(--ink)]">
+              Let&apos;s work together
+            </h2>
+          </div>
+          <div className="flex flex-wrap gap-2.5 text-xs font-medium">
+            <a
+              href={`mailto:${PORTFOLIO.profile.email}`}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 py-2 text-[var(--ink)] hover:border-[var(--accent)]"
+            >
+              <Mail className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
+              {PORTFOLIO.profile.email}
+            </a>
+            <a
+              href={`tel:${PORTFOLIO.profile.phone.replace(/\s+/g, '')}`}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 py-2 text-[var(--ink)] hover:border-[var(--accent)]"
+            >
+              <Phone className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
+              {PORTFOLIO.profile.phone}
+            </a>
+            <a
+              href={PORTFOLIO.profile.website}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 py-2 text-[var(--ink)] hover:border-[var(--accent)]"
+            >
+              <Globe className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
+              sandipbhandari07.com.np
+            </a>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sandip Bhandari — 3D Cinema Portfolio</title>
+    <meta
+      name="description"
+      content="Sit inside a futuristic 3D movie theater to explore Sandip Bhandari's portfolio — Android Developer & REST API Developer specializing in Flutter, Dart, Java, Django, and Laravel."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Sandip Bhandari — Android & REST API Developer" />
+    <meta
+      property="og:description"
+      content="Interactive 3D futuristic movie theater portfolio with scroll-controlled cinema reels, auto-play demo, project details, and downloadable CV."
+    />
+    <meta property="og:image" content="/assets/sandip-bhandari.jpg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('cinema_theme');
+          if (saved === 'light') {
+            document.documentElement.classList.remove('dark');
+            document.documentElement.classList.add('light');
+          } else {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="antialiased">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
