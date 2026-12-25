@@ -10,6 +10,7 @@
 
 /* Light Mode: Crisp futuristic studio white & deep slate ink (high contrast, zero washout) */
 :root {
+  color-scheme: light;
   --bg: #f4f7fb;
   --surface: rgba(255, 255, 255, 0.88);
   --surface-strong: rgba(255, 255, 255, 0.96);
@@ -30,6 +31,7 @@
 
 /* Dark Mode: Deep cinema obsidian & crisp luminous teal/amber */
 .dark {
+  color-scheme: dark;
   --bg: #05070c;
   --surface: rgba(10, 15, 26, 0.82);
   --surface-strong: rgba(9, 13, 24, 0.94);
@@ -57,7 +59,7 @@ body,
   background-color: var(--bg);
   color: var(--ink);
   font-family: var(--font-sans);
-  transition: background-color 260ms ease, color 260ms ease;
+  transition: background-color 1400ms cubic-bezier(0.22, 1, 0.36, 1), color 1400ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .cinema-glass {
@@ -66,7 +68,12 @@ body,
   -webkit-backdrop-filter: blur(18px);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-glass);
-  transition: background-color 220ms ease, border-color 220ms ease, color 220ms ease;
+  transition:
+    background-color 1400ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 1400ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 1400ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 1400ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 200ms ease;
 }
 
 .cinema-glass-strong {
@@ -75,6 +82,80 @@ body,
   -webkit-backdrop-filter: blur(22px);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-glass);
+  transition:
+    background-color 1400ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 1400ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 1400ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 1400ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Smooth slow Light ↔ Dark transition across Simple View cards, text, borders & badges */
+.simple-reader-smooth,
+.simple-reader-smooth *,
+.simple-reader-smooth *::before,
+.simple-reader-smooth *::after {
+  transition-property: background-color, color, border-color, box-shadow, fill, stroke;
+  transition-duration: 1400ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* iPhone / iOS-style subtle translucent liquid-glass header bar for Simple View scroll */
+.ios-glass-header {
+  background-color: rgba(244, 247, 251, 0);
+  backdrop-filter: blur(0px);
+  -webkit-backdrop-filter: blur(0px);
+  border-bottom: 1px solid rgba(15, 23, 42, 0);
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0);
+  transition:
+    background-color 320ms ease,
+    border-bottom-color 320ms ease,
+    box-shadow 320ms ease,
+    backdrop-filter 320ms ease,
+    -webkit-backdrop-filter 320ms ease,
+    padding 260ms ease;
+}
+
+.ios-glass-header.is-scrolled {
+  background-color: rgba(244, 247, 251, 0.62);
+  backdrop-filter: blur(11px) saturate(165%);
+  -webkit-backdrop-filter: blur(11px) saturate(165%);
+  border-bottom-color: rgba(15, 23, 42, 0.08);
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+}
+
+.dark .ios-glass-header {
+  background-color: rgba(5, 7, 12, 0);
+  border-bottom-color: rgba(255, 255, 255, 0);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0);
+}
+
+.dark .ios-glass-header.is-scrolled {
+  background-color: rgba(5, 7, 12, 0.56);
+  border-bottom-color: rgba(255, 255, 255, 0.09);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.28);
+}
+
+/* Hide native browser scrollbar in Simple View so our floating macOS + iPhone capsule takes over */
+html.simple-custom-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html.simple-custom-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes vaultShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(8px); }
+  60% { transform: translateX(-6px); }
+  80% { transform: translateX(6px); }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .cinema-scroll::-webkit-scrollbar {

@@ -34,8 +34,8 @@ export function ReelDock({
       {/* Subtle scroll/swipe prompt */}
       <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 font-mono text-[10px] text-[var(--ink-muted)] backdrop-blur-md">
         <Mouse className="h-3 w-3 text-[var(--accent-ink)]" />
-        <span className="hidden sm:inline">SCROLL TO CHANGE SCREEN · DRAG TO LOOK AROUND SEAT</span>
-        <span className="sm:hidden">SWIPE OR TAP REELS · TAP SCREEN FOR DETAILS</span>
+        <span className="hidden sm:inline">SCROLL TO ZOOM · DRAG TO ORBIT · CLICK ROOM OBJECTS FOR DETAILS</span>
+        <span className="sm:hidden">PINCH TO ZOOM · DRAG TO ORBIT · TAP OBJECTS FOR DETAILS</span>
       </div>
 
       {/* Main Futuristic Reel Scrubber */}

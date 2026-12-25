@@ -42,7 +42,69 @@ export interface TimelineEntry {
   highlights?: string[];
 }
 
-export const PORTFOLIO = {
+export interface LiveAppItem {
+  id: string;
+  name: string;
+  tagline: string;
+  description: string;
+  platform: 'Android' | 'iOS' | 'Android & iOS' | 'Web';
+  status: 'Live' | 'Beta' | 'Coming Soon';
+  version?: string;
+  playStoreUrl?: string;
+  appStoreUrl?: string;
+  liveUrl?: string;
+  accentColor?: string;
+}
+
+export interface CvRecord {
+  id: string;
+  label: string;
+  filename: string;
+  sizeLabel: string;
+  uploadedAt: string;
+  active: boolean;
+  dataUrl?: string;
+  externalUrl?: string;
+  notes?: string;
+}
+
+export interface PortfolioProfile {
+  name: string;
+  title: string;
+  shortIntro: string;
+  focus: string;
+  location: string;
+  countryTag: string;
+  email: string;
+  phone: string;
+  website: string;
+  photoUrl: string;
+  activeCvId?: string;
+  cvUrl: string;
+  cvFilename: string;
+  cvSizeLabel: string;
+  available: boolean;
+  availabilityText: string;
+}
+
+export interface PortfolioData {
+  profile: PortfolioProfile;
+  about: {
+    headline: string;
+    intro: string;
+    philosophy: string;
+    goals: string;
+    pillars: Array<{ label: string; text: string }>;
+    strengths: string[];
+  };
+  skillGroups: SkillGroup[];
+  projects: ProjectItem[];
+  timeline: TimelineEntry[];
+  liveApps: LiveAppItem[];
+  updatedAt?: string;
+}
+
+export const PORTFOLIO: PortfolioData = {
   profile: {
     name: 'Sandip Bhandari',
     title: 'Android & REST API Developer',
@@ -50,10 +112,12 @@ export const PORTFOLIO = {
       'Building reliable Flutter mobile apps and scalable REST APIs — delivering complete eCommerce, CRM, and public service platforms.',
     focus: 'Flutter · Android · Dart · Java · REST APIs · Django · Laravel',
     location: 'Kathmandu, Nepal',
+    countryTag: 'NEPAL',
     email: 'bhandarisandip882@gmail.com',
     phone: '+977 9860311353',
     website: 'https://sandipbhandari07.com.np/',
     photoUrl: './assets/sandip-bhandari.jpg',
+    activeCvId: '',
     cvUrl: './assets/Sandip-Bhandari-CV.pdf',
     cvFilename: 'Sandip-Bhandari-CV.pdf',
     cvSizeLabel: '141 KB · PDF',
@@ -367,4 +431,6 @@ export const PORTFOLIO = {
       period: 'MAR 2016',
     },
   ] as TimelineEntry[],
+
+  liveApps: [] as LiveAppItem[],
 };
