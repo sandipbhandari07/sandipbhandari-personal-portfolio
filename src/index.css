@@ -99,50 +99,177 @@ body,
   transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* iPhone / iOS-style subtle translucent liquid-glass header bar for Simple View scroll */
+/* iPhone / iOS-style subtle translucent liquid-glass header bar for Simple View scroll.
+   Uses opacity-only ::before (frosted glass) & ::after (hairline) so border-color NEVER flashes
+   from currentColor (black/white) when switching from 3D View -> Simple View or scrolling to top! */
 .ios-glass-header {
-  background-color: rgba(244, 247, 251, 0);
-  backdrop-filter: blur(0px);
-  -webkit-backdrop-filter: blur(0px);
-  border-bottom: 1px solid rgba(15, 23, 42, 0);
-  box-shadow: 0 4px 20px rgba(15, 23, 42, 0);
-  transition:
-    background-color 320ms ease,
-    border-bottom-color 320ms ease,
-    box-shadow 320ms ease,
-    backdrop-filter 320ms ease,
-    -webkit-backdrop-filter 320ms ease,
-    padding 260ms ease;
+  border: 0;
+  background: transparent;
+  transition: padding 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.ios-glass-header.is-scrolled {
-  background-color: rgba(244, 247, 251, 0.62);
-  backdrop-filter: blur(11px) saturate(165%);
-  -webkit-backdrop-filter: blur(11px) saturate(165%);
-  border-bottom-color: rgba(15, 23, 42, 0.08);
-  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+.ios-glass-header::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  background-color: rgba(244, 247, 251, 0.66);
+  backdrop-filter: blur(12px) saturate(165%);
+  -webkit-backdrop-filter: blur(12px) saturate(165%);
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.045);
+  transition: opacity 320ms cubic-bezier(0.22, 1, 0.36, 1), background-color 1400ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.dark .ios-glass-header {
-  background-color: rgba(5, 7, 12, 0);
-  border-bottom-color: rgba(255, 255, 255, 0);
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0);
+.ios-glass-header::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  background: rgba(15, 23, 42, 0.08);
+  transition: opacity 320ms cubic-bezier(0.22, 1, 0.36, 1), background-color 1400ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.dark .ios-glass-header.is-scrolled {
-  background-color: rgba(5, 7, 12, 0.56);
-  border-bottom-color: rgba(255, 255, 255, 0.09);
+.ios-glass-header.is-scrolled::before,
+.ios-glass-header.is-scrolled::after {
+  opacity: 1;
+}
+
+.dark .ios-glass-header::before {
+  background-color: rgba(5, 7, 12, 0.58);
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.28);
 }
 
-/* Hide native browser scrollbar in Simple View so our floating macOS + iPhone capsule takes over */
-html.simple-custom-scroll {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+.dark .ios-glass-header::after {
+  background: rgba(255, 255, 255, 0.09);
 }
 
-html.simple-custom-scroll::-webkit-scrollbar {
-  display: none;
+/* Smooth Cinematic 3D Studio <-> Simple View Stage Transition */
+.view-stage {
+  transition:
+    opacity 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 460ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.view-stage-out-to-simple {
+  will-change: opacity, transform, filter;
+  opacity: 0;
+  transform: scale(1.035);
+  filter: blur(8px);
+}
+
+.view-stage-out-to-3d {
+  will-change: opacity, transform, filter;
+  opacity: 0;
+  transform: scale(0.975) translateY(10px);
+  filter: blur(8px);
+}
+
+.view-stage-entering {
+  will-change: opacity, transform, filter;
+  opacity: 0;
+  transform: scale(0.985) translateY(12px);
+  filter: blur(6px);
+  transition: none;
+}
+
+.view-stage-idle {
+  opacity: 1;
+  transform: none;
+  filter: none;
+  will-change: auto;
+}
+
+.view-transition-veil {
+  background:
+    radial-gradient(64% 52% at 50% 42%, rgba(15, 118, 110, 0.14), transparent 72%),
+    radial-gradient(48% 42% at 52% 60%, rgba(217, 119, 6, 0.1), transparent 70%),
+    rgba(244, 247, 251, 0.94);
+  backdrop-filter: blur(26px) saturate(165%);
+  -webkit-backdrop-filter: blur(26px) saturate(165%);
+}
+
+.dark .view-transition-veil {
+  background:
+    radial-gradient(64% 52% at 50% 42%, rgba(45, 212, 191, 0.14), transparent 72%),
+    radial-gradient(48% 42% at 52% 60%, rgba(245, 166, 35, 0.1), transparent 70%),
+    rgba(5, 7, 12, 0.94);
+}
+
+/* Apple macOS / iPhone-style Capsule Progress Bar */
+.apple-load-track {
+  position: relative;
+  overflow: hidden;
+  background: rgba(15, 23, 42, 0.1);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.14);
+}
+
+.dark .apple-load-track {
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+.apple-load-fill {
+  position: relative;
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #0f766e 0%, #14b8a6 55%, #f59e0b 100%);
+  box-shadow: 0 0 14px rgba(20, 184, 166, 0.4);
+  overflow: hidden;
+}
+
+.dark .apple-load-fill {
+  background: linear-gradient(90deg, #2dd4bf 0%, #5eead4 55%, #fbbf24 100%);
+  box-shadow: 0 0 16px rgba(45, 212, 191, 0.55);
+}
+
+.apple-load-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.55) 50%,
+    transparent 100%
+  );
+  transform: translateX(-100%);
+  animation: appleBarShimmer 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes appleBarShimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(120%); }
+}
+
+/* Hide native browser scrollbar in Simple View so our floating macOS + iPhone capsule takes over */
+html.simple-custom-scroll,
+html.view-transition-lock,
+html.view-transition-lock body {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+html.view-transition-lock,
+html.view-transition-lock body {
+  overflow: hidden !important;
+}
+
+html.simple-custom-scroll::-webkit-scrollbar,
+html.view-transition-lock::-webkit-scrollbar,
+html.view-transition-lock body::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
 }
 
 @keyframes vaultShake {

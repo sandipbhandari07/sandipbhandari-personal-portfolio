@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   Box,
   Download,
   Moon,
+  Sparkles,
   Sun,
 } from 'lucide-react';
 import { isSignInWithEmailLink } from 'firebase/auth';
@@ -47,6 +48,106 @@ function PortfolioAppShell() {
     return window.innerWidth < 768;
   });
 
+  // Smooth Equal-Duration (3.5s) macOS/iPhone Loading Bar Transition between 3D View <-> Simple View
+  // Both directions use the exact same timing AND mount the incoming view at full viewport size behind
+  // the veil at 400ms so WebGL / Simple View is 100% rendered the exact instant the veil melts away!
+  const [viewTransition, setViewTransition] = useState<{
+    active: boolean;
+    targetReader: boolean;
+  }>({ active: false, targetReader: false });
+  const transitionTimersRef = useRef<number[]>([]);
+  const loadRafRef = useRef<number | null>(null);
+  const loadBarFillRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (viewTransition.active) {
+      root.classList.add('view-transition-lock');
+    } else {
+      root.classList.remove('view-transition-lock');
+    }
+    return () => {
+      root.classList.remove('view-transition-lock');
+    };
+  }, [viewTransition.active]);
+
+  useEffect(() => {
+    return () => {
+      transitionTimersRef.current.forEach((id) => window.clearTimeout(id));
+      if (loadRafRef.current !== null) cancelAnimationFrame(loadRafRef.current);
+      document.documentElement.classList.remove('view-transition-lock');
+    };
+  }, []);
+
+  const switchViewMode = useCallback(
+    (nextReader: boolean) => {
+      if (nextReader === readerMode && !viewTransition.active) return;
+      transitionTimersRef.current.forEach((id) => window.clearTimeout(id));
+      transitionTimersRef.current = [];
+      if (loadRafRef.current !== null) {
+        cancelAnimationFrame(loadRafRef.current);
+        loadRafRef.current = null;
+      }
+
+      // Immediately lock scrollbars before the first transition frame paints (zero scrollbar flash!)
+      document.documentElement.classList.add('view-transition-lock');
+
+      if (nextReader) {
+        iuMusicPlayer.stop();
+      }
+      setViewTransition({ active: true, targetReader: nextReader });
+
+      // Smooth 60fps zero-rerender Apple-style progress bar fill over 2950ms (identical in both directions!)
+      const BAR_DURATION_MS = 2950;
+      const SWAP_DELAY_MS = 400;
+      const REVEAL_AT_MS = 3150;
+      const startTime = performance.now();
+
+      if (loadBarFillRef.current) {
+        loadBarFillRef.current.style.transform = 'scaleX(0.02)';
+      }
+
+      const animateBar = (now: number) => {
+        const raw = Math.min(1, (now - startTime) / BAR_DURATION_MS);
+        const eased =
+          raw < 0.35
+            ? 0.42 * (1 - Math.pow(1 - raw / 0.35, 2.2))
+            : raw < 0.85
+              ? 0.42 + 0.44 * ((raw - 0.35) / 0.5)
+              : 0.86 + 0.14 * (1 - Math.pow(1 - (raw - 0.85) / 0.15, 2.5));
+        if (loadBarFillRef.current) {
+          loadBarFillRef.current.style.transform = `scaleX(${Math.max(0.02, Math.min(1, eased))})`;
+        }
+        if (raw < 1) {
+          loadRafRef.current = requestAnimationFrame(animateBar);
+        } else {
+          loadRafRef.current = null;
+        }
+      };
+      loadRafRef.current = requestAnimationFrame(animateBar);
+
+      // At 400ms (veil is 100% opaque): mount incoming view at FULL viewport size & opacity: 1
+      // so Three.js WebGL compiles shaders & renders live frames for 2.75s behind the veil!
+      const tSwap = window.setTimeout(() => {
+        setScrolledSimple(false);
+        setReaderMode(nextReader);
+        if (nextReader) {
+          window.scrollTo({ top: 0, behavior: 'auto' });
+        } else {
+          setFocusedZone(null);
+        }
+      }, SWAP_DELAY_MS);
+
+      // At 3150ms (progress bar = 100%): smoothly fade veil out over 380ms -> total ~3.5s in BOTH directions!
+      const tReveal = window.setTimeout(() => {
+        setViewTransition({ active: false, targetReader: nextReader });
+      }, REVEAL_AT_MS);
+
+      transitionTimersRef.current.push(tSwap, tReveal);
+    },
+    [readerMode, viewTransition.active],
+  );
+
   const safeProjectIndex =
     portfolio.projects.length > 0 ? projectIndex % portfolio.projects.length : 0;
   const activeProject = portfolio.projects[safeProjectIndex] || portfolio.projects[0];
@@ -65,17 +166,22 @@ function PortfolioAppShell() {
   }, [theme]);
 
   // Track scroll depth in Simple View for iPhone-style translucent glassy header bar
-  // Also guarantee IU 3D-room music immediately stops when switching to Simple View!
+  // Also guarantee IU 3D-room music immediately stops & native scrollbar stays hidden in Simple View!
   useEffect(() => {
+    const root = document.documentElement;
     if (!readerMode) {
+      root.classList.remove('simple-custom-scroll');
       setScrolledSimple(false);
       return;
     }
+    root.classList.add('simple-custom-scroll');
     iuMusicPlayer.stop();
     const onScroll = () => setScrolledSimple(window.scrollY > 10);
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+    };
   }, [readerMode]);
 
   const stepReel = useCallback((direction: 1 | -1) => {
@@ -134,15 +240,21 @@ function PortfolioAppShell() {
     }
   }, [readerMode]);
 
+  const veilVisible = viewTransition.active;
+
   return (
-    <div className="relative min-h-screen w-full overflow-x-hidden bg-[var(--bg)] text-[var(--ink)] transition-colors duration-[1400ms] ease-out">
-      {/* Top Bar — Floating minimal pills in 3D View; iPhone-style subtle translucent glass bar when scrolling in Simple View */}
+    <div
+      className={`relative min-h-screen w-full overflow-x-hidden bg-[var(--bg)] text-[var(--ink)] transition-colors duration-[1400ms] ease-out ${
+        veilVisible ? 'h-screen overflow-hidden' : ''
+      }`}
+    >
+      {/* Top Bar — Floating minimal pills in 3D View; iPhone-style translucent glass bar when scrolling in Simple View (zero border flash!) */}
       <header
-        className={`fixed inset-x-0 top-0 z-30 ${
+        className={`ios-glass-header fixed inset-x-0 top-0 z-30 ${
           readerMode
             ? scrolledSimple
-              ? 'ios-glass-header is-scrolled py-2.5 px-3 sm:px-4'
-              : 'ios-glass-header py-3 px-3 sm:p-4'
+              ? 'is-scrolled py-2.5 px-3 sm:px-4'
+              : 'py-3 px-3 sm:p-4'
             : 'pointer-events-none p-3 sm:p-4'
         }`}
       >
@@ -189,16 +301,16 @@ function PortfolioAppShell() {
               )}
             </button>
 
-            {/* 3D Studio vs Simple Scroll Page Toggle */}
+            {/* 3D Studio vs Simple Scroll Page Toggle (triggers silky portal transition!) */}
             <button
               type="button"
-              onClick={() => setReaderMode((v) => !v)}
+              onClick={() => switchViewMode(!readerMode)}
               className="cinema-glass inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-medium text-[var(--ink)] transition-colors hover:border-[var(--accent)] cursor-pointer"
             >
               {readerMode ? (
                 <>
                   <Box className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
-                  <span>3D Seat</span>
+                  <span>3D View</span>
                 </>
               ) : (
                 <>
@@ -222,16 +334,13 @@ function PortfolioAppShell() {
         </div>
       </header>
 
-      {/* Main Experience */}
+      {/* Main Experience — always mounted at full viewport size (no transformed wrapper) so WebGL renders at full resolution behind the loading veil! */}
       {readerMode ? (
-        <>
-          <SimpleReaderView
-            theme={theme}
-            onOpenProject={(p) => setModalProject(p)}
-            onSwitchTo3D={() => setReaderMode(false)}
-          />
-          <MacIosScrollbar active={readerMode} />
-        </>
+        <SimpleReaderView
+          theme={theme}
+          onOpenProject={(p) => setModalProject(p)}
+          onSwitchTo3D={() => switchViewMode(false)}
+        />
       ) : (
         <SceneErrorBoundary
           fallback={
@@ -256,6 +365,53 @@ function PortfolioAppShell() {
           />
         </SceneErrorBoundary>
       )}
+
+      {/* Floating macOS + iPhone scrollbar — only shown in settled Simple View (never on the transition page!) */}
+      {readerMode && !veilVisible && <MacIosScrollbar active />}
+
+      {/* Apple macOS / iPhone-style Equal-Duration (3.5s) Loading Bar Transition Veil */}
+      <div
+        aria-hidden="true"
+        className={`view-transition-veil fixed inset-0 z-50 flex items-center justify-center transition-opacity duration-[380ms] ease-out ${
+          veilVisible ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'
+        }`}
+      >
+        <div
+          className={`flex w-72 flex-col items-center gap-5 px-6 text-center transition-all duration-[380ms] ease-out sm:w-80 ${
+            veilVisible ? 'scale-100 translate-y-0 opacity-100' : 'scale-95 translate-y-3 opacity-0'
+          }`}
+        >
+          {/* Minimalist Apple-style Brand Squircle Monogram */}
+          <div className="cinema-glass flex h-14 w-14 items-center justify-center rounded-2xl shadow-lg">
+            <span className="font-mono text-lg font-bold tracking-tight text-[var(--accent-ink)]">
+              SB
+            </span>
+          </div>
+
+          <div className="space-y-1">
+            <p className="inline-flex items-center gap-1.5 font-[var(--font-display)] text-sm font-semibold tracking-tight text-[var(--ink)]">
+              <Sparkles className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
+              <span>
+                {viewTransition.targetReader ? 'Opening Simple View' : 'Entering 3D Studio'}
+              </span>
+            </p>
+            <p className="font-mono text-[11px] text-[var(--ink-muted)]">
+              {viewTransition.targetReader
+                ? 'Preparing portfolio layout & projects…'
+                : 'Loading 3D room, models & lighting…'}
+            </p>
+          </div>
+
+          {/* Sleek macOS / iPhone Capsule Progress Bar */}
+          <div className="apple-load-track h-1.5 w-full rounded-full">
+            <div
+              ref={loadBarFillRef}
+              className="apple-load-fill"
+              style={{ transform: 'scaleX(0.02)' }}
+            />
+          </div>
+        </div>
+      </div>
 
       {/* Rich Project Details Modal */}
       <ProjectDetailModal
