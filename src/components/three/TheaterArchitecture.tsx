@@ -21,11 +21,15 @@ import {
   createShelfSignTexture,
   createSkillLogoTexture,
   createSkillMatrixTexture,
+  createTopCertificateTexture,
   createWoodFloorTexture,
   type LibraryItemId,
   type SkillLogoId,
 } from './dioramaTextures';
 import { PersonalBelongings } from './PersonalBelongings';
+import { ChairCat, SofaDog } from './RoomPets';
+import { AthleteShelfShowcase } from './AthleteShelfShowcase';
+import { GamingCpuTower } from './GamingCpuTower';
 
 interface TheaterArchitectureProps {
   portfolio: PortfolioData;
@@ -73,6 +77,19 @@ interface WorkBookDef {
   thickness: number;
 }
 
+interface HonourShelfItemDef {
+  id: LibraryItemId;
+  kind: 'trophy' | 'medal' | 'scroll';
+  z: number;
+  xOffset: number;
+  scale: number;
+  ribbonColor: string;
+}
+
+const PROJECTS_PER_DRAWER = 6;
+const DRAWER_Y_LEVELS = [1.12, 0.79, 0.46] as const;
+const HONOUR_RIBBON_COLORS = ['#dc2626', '#2563eb', '#059669', '#d97706', '#7c3aed', '#e11d48'];
+
 export function TheaterArchitecture({
   portfolio,
   activeZone,
@@ -108,17 +125,19 @@ export function TheaterArchitecture({
 
   const [emailCopied, setEmailCopied] = useState(false);
 
-  // Dynamically build Work Books & Education items from live Firestore portfolio.timeline!
+  // Dynamically build Work Books, Education & Honours/Certificates from live Firestore portfolio.timeline!
+  // Medium-compact auto-scaling ensures future Admin Panel additions fit cleanly on every shelf!
   const workBooks = useMemo<WorkBookDef[]>(() => {
     const entries = portfolio.timeline.filter(
       (t) => t.kind === 'Work' || t.kind === 'Internship',
     );
-    const list = entries.slice(0, 7);
+    const list = entries.slice(0, 16);
     const count = Math.max(1, list.length);
-    const span = 1.48;
-    const step = count > 1 ? Math.min(0.34, span / count) : 0;
+    const usableSpan = 1.66;
+    const step = count > 1 ? Math.min(0.27, usableSpan / count) : 0;
     const startZ = -1.94 - ((count - 1) * step) / 2;
-    const thickness = Math.min(0.24, Math.max(0.14, step * 0.72));
+    const thickness = Math.min(0.195, Math.max(0.085, step * 0.76));
+    const baseH = Math.min(0.41, Math.max(0.32, 0.41 - Math.max(0, count - 6) * 0.01));
     return list.map((e, idx) => ({
       id: e.id,
       title: e.organization.split(' ').slice(0, 2).join(' ').slice(0, 14),
@@ -127,7 +146,7 @@ export function TheaterArchitecture({
         .slice(0, 14),
       color: WORK_BOOK_COLORS[idx % WORK_BOOK_COLORS.length],
       z: startZ + idx * step,
-      h: 0.44 - (idx % 3) * 0.015,
+      h: baseH - (idx % 3) * 0.014,
       thickness,
     }));
   }, [portfolio.timeline]);
@@ -137,7 +156,52 @@ export function TheaterArchitecture({
     [portfolio.timeline],
   );
   const topEduEntry = eduEntries[0];
-  const stackedEduEntries = useMemo(() => eduEntries.slice(1, 5), [eduEntries]);
+  const stackedEduEntries = useMemo(() => eduEntries.slice(1, 9), [eduEntries]);
+
+  // Dynamically map ALL Achievements & Certifications onto Shelf 3 as auto-scaled trophies, medals & scrolls!
+  const honourShelfItems = useMemo<HonourShelfItemDef[]>(() => {
+    const entries = portfolio.timeline
+      .filter((t) => t.kind === 'Achievement' || t.kind === 'Certification')
+      .slice(0, 14);
+    const count = entries.length;
+    if (count === 0) return [];
+    const usableSpan = 1.42;
+    const step = count > 1 ? Math.min(0.24, usableSpan / (count - 1)) : 0;
+    const startZ = -2.02 - ((count - 1) * step) / 2;
+    const scale = Math.min(0.84, Math.max(0.52, 0.96 - Math.max(0, count - 4) * 0.045));
+    return entries.map((e, idx) => {
+      const lower = `${e.title} ${e.organization}`.toLowerCase();
+      let kind: 'trophy' | 'medal' | 'scroll' =
+        e.kind === 'Certification' ? 'scroll' : 'trophy';
+      if (
+        lower.includes('taekwondo') ||
+        lower.includes('black belt') ||
+        lower.includes('poom') ||
+        lower.includes('medal') ||
+        lower.includes('marathon')
+      ) {
+        kind = 'medal';
+      }
+      return {
+        id: e.id,
+        kind,
+        z: startZ + idx * step,
+        xOffset: count > 7 ? (idx % 2 === 0 ? -0.04 : 0.04) : 0,
+        scale,
+        ribbonColor: HONOUR_RIBBON_COLORS[idx % HONOUR_RIBBON_COLORS.length],
+      };
+    });
+  }, [portfolio.timeline]);
+
+  // Split Projects across 3 drawers (max 6 projects per drawer -> up to 18 projects in 3D!)
+  const projectDrawers = useMemo(
+    () => [
+      portfolio.projects.slice(0, PROJECTS_PER_DRAWER),
+      portfolio.projects.slice(PROJECTS_PER_DRAWER, PROJECTS_PER_DRAWER * 2),
+      portfolio.projects.slice(PROJECTS_PER_DRAWER * 2, PROJECTS_PER_DRAWER * 3),
+    ],
+    [portfolio.projects],
+  );
 
   const openingBookIds = useMemo(() => {
     const set = new Set<string>();
@@ -266,19 +330,19 @@ export function TheaterArchitecture({
   const sunbeamRef = useRef<THREE.Mesh | null>(null);
 
   // Interactive 3D Object refs
-  const topDrawerRef = useRef<THREE.Group | null>(null);
+  const drawerRefs = useRef<Array<THREE.Group | null>>([null, null, null]);
   const projectCardRef = useRef<THREE.Group | null>(null);
   const folderRefs = useRef<Array<THREE.Group | null>>([]);
   const journalRef = useRef<THREE.Group | null>(null);
   const flippingPaperRef = useRef<THREE.Group | null>(null);
   const beltRef = useRef<THREE.Group | null>(null);
   const gradCapRef = useRef<THREE.Group | null>(null);
+  const topTrophyRef = useRef<THREE.Group | null>(null);
+  const topCertRef = useRef<THREE.Group | null>(null);
   const workBookRefs = useRef<Record<string, THREE.Group | null>>({});
   const eduBcaRef = useRef<THREE.Group | null>(null);
   const eduBookRefs = useRef<Record<string, THREE.Group | null>>({});
-  const trophyRef = useRef<THREE.Group | null>(null);
-  const medalRef = useRef<THREE.Group | null>(null);
-  const certScrollRef = useRef<THREE.Group | null>(null);
+  const honourItemRefs = useRef<Record<string, THREE.Group | null>>({});
   const libraryItemCardRef = useRef<THREE.Group | null>(null);
   const clipboardRef = useRef<THREE.Group | null>(null);
   const envelopeFlapRef = useRef<THREE.Group | null>(null);
@@ -443,6 +507,7 @@ export function TheaterArchitecture({
   const workSignTex = useMemo(() => createShelfLabelTexture('WORK EXP & INTERNSHIPS'), []);
   const eduSignTex = useMemo(() => createShelfLabelTexture('EDUCATION'), []);
   const honoursSignTex = useMemo(() => createShelfLabelTexture('HONOURS & CERTIFICATES'), []);
+  const topCertTex = useMemo(() => createTopCertificateTexture(), []);
   const workSpineTextures = useMemo(
     () => workBooks.map((b) => createBookSpineTexture(b.title, b.sub, b.color, '#fbbf24')),
     [workBooks],
@@ -487,6 +552,7 @@ export function TheaterArchitecture({
   useEffect(() => () => workSignTex.dispose(), [workSignTex]);
   useEffect(() => () => eduSignTex.dispose(), [eduSignTex]);
   useEffect(() => () => honoursSignTex.dispose(), [honoursSignTex]);
+  useEffect(() => () => topCertTex.dispose(), [topCertTex]);
   useEffect(() => () => { workSpineTextures.forEach((t) => t.dispose()); }, [workSpineTextures]);
   useEffect(() => () => topEduPlaqueTex.dispose(), [topEduPlaqueTex]);
   useEffect(() => () => { stackedEduSpineTextures.forEach((t) => t.dispose()); }, [stackedEduSpineTextures]);
@@ -590,17 +656,31 @@ export function TheaterArchitecture({
       lampShadeMatRef.current.emissiveIntensity = lampPowerRef.current * 1.15;
     }
 
-    // 2. PROJECTS DRAWER (unchanged visual look; card stays steady on click!)
+    // 2. MULTI-DRAWER PROJECTS CABINET (Max 6 per drawer -> Drawer 1, 2 & 3 open dynamically!)
     const projectsFocused = focusedZone === 'projects';
     const projectsHovered = hoveredZone === 'projects';
-    if (topDrawerRef.current) {
-      const targetX = projectsFocused ? 0.56 : projectsHovered ? 0.34 : 0.14;
-      topDrawerRef.current.position.x = THREE.MathUtils.damp(topDrawerRef.current.position.x, targetX, 8, dt);
-    }
+    const activeDrawerIdx = Math.min(2, Math.floor(activeProjectIndex / PROJECTS_PER_DRAWER));
+    drawerRefs.current.forEach((drw, dIdx) => {
+      if (!drw) return;
+      const targetX = projectsFocused
+        ? dIdx === activeDrawerIdx
+          ? 0.56
+          : 0.0
+        : projectsHovered
+          ? dIdx === 0
+            ? 0.34
+            : 0.0
+          : dIdx === 0
+            ? 0.14
+            : 0.0;
+      drw.position.x = THREE.MathUtils.damp(drw.position.x, targetX, 8, dt);
+    });
     folderRefs.current.forEach((f, idx) => {
       if (!f) return;
+      const drawerIdx = Math.floor(idx / PROJECTS_PER_DRAWER);
       const isSelected = idx === activeProjectIndex;
-      const targetY = projectsFocused ? (isSelected ? 1.28 : 1.18) : 1.13;
+      const inOpenDrawer = projectsFocused && drawerIdx === activeDrawerIdx;
+      const targetY = inOpenDrawer ? (isSelected ? 0.15 : 0.05) : 0.01;
       f.position.y = THREE.MathUtils.damp(f.position.y, targetY, 9, dt);
     });
     if (projectCardRef.current) {
@@ -761,24 +841,44 @@ export function TheaterArchitecture({
       if (eduPicked) gradCapRef.current.rotation.y += dt * 1.3;
       else gradCapRef.current.rotation.y = THREE.MathUtils.damp(gradCapRef.current.rotation.y, 0.32, 5, dt);
     }
+    if (topTrophyRef.current) {
+      const trophyPicked = expFocused && selectedLibraryItem === 'honours-trophy';
+      const targetY = trophyPicked ? 3.82 + Math.sin(t * 2.7) * 0.045 : 3.54;
+      topTrophyRef.current.position.y = THREE.MathUtils.damp(topTrophyRef.current.position.y, targetY, 8, dt);
+      if (trophyPicked) topTrophyRef.current.rotation.y += dt * 1.5;
+      else topTrophyRef.current.rotation.y = THREE.MathUtils.damp(topTrophyRef.current.rotation.y, 0.35, 5, dt);
+    }
+    if (topCertRef.current) {
+      const certPicked = expFocused && selectedLibraryItem === 'honours-certs';
+      const targetY = certPicked ? 3.8 + Math.sin(t * 2.6) * 0.04 : 3.54;
+      topCertRef.current.position.y = THREE.MathUtils.damp(topCertRef.current.position.y, targetY, 8, dt);
+      const targetRy = certPicked ? Math.PI / 2 - 0.14 + Math.sin(t * 2.0) * 0.22 : Math.PI / 2 - 0.14;
+      topCertRef.current.rotation.y = THREE.MathUtils.damp(topCertRef.current.rotation.y, targetRy, 6, dt);
+    }
     if (eduBcaRef.current) {
       const picked = expFocused && selectedLibraryItem === topEduId;
       eduBcaRef.current.position.x = THREE.MathUtils.damp(eduBcaRef.current.position.x, picked ? -2.28 : -2.58, 8, dt);
     }
-    if (trophyRef.current) {
-      const picked = expFocused && selectedLibraryItem === 'honours-trophy';
-      trophyRef.current.position.y = THREE.MathUtils.damp(trophyRef.current.position.y, picked ? 1.84 + Math.sin(t * 2.6) * 0.03 : 1.68, 8, dt);
-      if (picked) trophyRef.current.rotation.y += dt * 2.2;
-    }
-    if (medalRef.current) {
-      const picked = expFocused && selectedLibraryItem === 'honours-taekwondo';
-      medalRef.current.position.y = THREE.MathUtils.damp(medalRef.current.position.y, picked ? 1.98 + Math.sin(t * 2.8) * 0.035 : 1.84, 8, dt);
-      if (picked) medalRef.current.rotation.y += dt * 2.4;
-    }
-    if (certScrollRef.current) {
-      const picked = expFocused && selectedLibraryItem === 'honours-certs';
-      certScrollRef.current.position.x = THREE.MathUtils.damp(certScrollRef.current.position.x, picked ? -2.22 : -2.52, 8, dt);
-    }
+    honourShelfItems.forEach((item) => {
+      const g = honourItemRefs.current[item.id];
+      if (!g) return;
+      const picked = expFocused && selectedLibraryItem === item.id;
+      const baseY = item.kind === 'medal' ? 1.8 : item.kind === 'scroll' ? 1.74 : 1.68;
+      const baseX = -2.5 + item.xOffset;
+      g.position.y = THREE.MathUtils.damp(
+        g.position.y,
+        picked ? baseY + 0.14 + Math.sin(t * 2.6) * 0.025 : baseY,
+        8,
+        dt,
+      );
+      g.position.x = THREE.MathUtils.damp(g.position.x, picked ? baseX + 0.2 : baseX, 8, dt);
+      if (picked && item.kind !== 'scroll') {
+        g.rotation.y += dt * 2.1;
+      } else {
+        const restRy = item.kind === 'medal' ? Math.PI / 2 : item.kind === 'scroll' ? 0.14 : 0;
+        g.rotation.y = THREE.MathUtils.damp(g.rotation.y, restRy, 6, dt);
+      }
+    });
     if (libraryItemCardRef.current) {
       const showPlaque = expFocused && Boolean(selectedLibraryItem) && !isSelectedItemBook;
       const s = THREE.MathUtils.damp(libraryItemCardRef.current.scale.x, showPlaque ? 1 : 0.001, 8, dt);
@@ -926,7 +1026,7 @@ export function TheaterArchitecture({
   const plantClusters = useMemo(
     () => [
       {
-        pot: [-2.68, 3.44, 1.58] as [number, number, number],
+        pot: [-2.68, 3.44, 1.7] as [number, number, number],
         leaves: [
           [0.08, 0.14, 0.04, 0.14],
           [-0.04, 0.18, -0.06, 0.13],
@@ -943,7 +1043,7 @@ export function TheaterArchitecture({
         ] as Array<[number, number, number, number]>,
       },
       {
-        pot: [-2.68, 3.44, -0.52] as [number, number, number],
+        pot: [-2.68, 3.44, -0.64] as [number, number, number],
         leaves: [
           [0.06, 0.16, 0.0, 0.14],
           [0.14, 0.08, -0.08, 0.13],
@@ -1157,9 +1257,75 @@ export function TheaterArchitecture({
           <meshBasicMaterial map={eduSignTex} transparent depthWrite={false} />
         </mesh>
 
+        {/* EXPERIENCE SHELF TOP SHOWCASE: Golden Trophy + Graduation Hat + Framed Certificate & Scroll */}
+        {/* 1. Golden Championship Trophy Cup (Left — Honours & Awards) */}
+        <group
+          ref={topTrophyRef}
+          position={[-2.58, 3.54, -2.56]}
+          rotation={[0, 0.35, 0]}
+          onClick={(e) => {
+            e.stopPropagation();
+            toggleLibraryItem('honours-trophy');
+          }}
+        >
+          {/* Stepped Mahogany Pedestal + Brass Engraved Nameplate */}
+          <RoundedBox args={[0.25, 0.06, 0.25]} radius={0.012} position={[0, 0.03, 0]} castShadow receiveShadow>
+            <meshStandardMaterial color="#2b1b12" roughness={0.5} />
+          </RoundedBox>
+          <RoundedBox args={[0.19, 0.075, 0.19]} radius={0.01} position={[0, 0.095, 0]} castShadow>
+            <meshStandardMaterial color="#3c2416" roughness={0.48} />
+          </RoundedBox>
+          <mesh position={[0.097, 0.095, 0]} rotation={[0, Math.PI / 2, 0]}>
+            <planeGeometry args={[0.13, 0.045]} />
+            <meshStandardMaterial color="#f5c451" roughness={0.28} metalness={0.85} />
+          </mesh>
+          {/* Flared Golden Stem & Ring Collar */}
+          <mesh position={[0, 0.165, 0]} castShadow>
+            <cylinderGeometry args={[0.058, 0.082, 0.04, 18]} />
+            <meshStandardMaterial color="#eab308" roughness={0.26} metalness={0.86} />
+          </mesh>
+          <mesh position={[0, 0.23, 0]} castShadow>
+            <cylinderGeometry args={[0.03, 0.044, 0.11, 16]} />
+            <meshStandardMaterial color="#f5c451" roughness={0.24} metalness={0.88} />
+          </mesh>
+          {/* Sculpted Championship Golden Cup Bowl */}
+          <mesh position={[0, 0.37, 0]} castShadow>
+            <cylinderGeometry args={[0.135, 0.064, 0.22, 22]} />
+            <meshStandardMaterial
+              color="#fbbf24"
+              emissive="#f59e0b"
+              emissiveIntensity={selectedLibraryItem === 'honours-trophy' ? 0.65 : isBookshelfHighlighted ? 0.28 : 0.14}
+              roughness={0.22}
+              metalness={0.88}
+            />
+          </mesh>
+          {/* Polished Rim & Inner Cup Recess */}
+          <mesh position={[0, 0.48, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.132, 0.012, 10, 24]} />
+            <meshStandardMaterial color="#fde047" roughness={0.2} metalness={0.9} />
+          </mesh>
+          <mesh position={[0, 0.478, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <circleGeometry args={[0.122, 20]} />
+            <meshStandardMaterial color="#854d0e" roughness={0.45} metalness={0.65} />
+          </mesh>
+          {/* Twin Ornate Curved Handles */}
+          {[-0.145, 0.145].map((hx, hi) => (
+            <mesh key={`top-th-${hi}`} position={[hx, 0.38, 0]} rotation={[0, 0, hi === 0 ? 0.15 : -0.15]} castShadow>
+              <torusGeometry args={[0.056, 0.013, 10, 18]} />
+              <meshStandardMaterial color="#fbbf24" roughness={0.24} metalness={0.88} />
+            </mesh>
+          ))}
+          {/* Crowning Golden Star Emblem */}
+          <mesh position={[0, 0.37, 0.112]} rotation={[0, 0, Math.PI / 4]}>
+            <octahedronGeometry args={[0.03, 0]} />
+            <meshStandardMaterial color="#fef08a" emissive="#fbbf24" emissiveIntensity={0.55} roughness={0.2} metalness={0.85} />
+          </mesh>
+        </group>
+
+        {/* 2. Graduation Cap (Center — Education) */}
         <group
           ref={gradCapRef}
-          position={[-2.58, 3.56, -2.02]}
+          position={[-2.58, 3.56, -1.94]}
           rotation={[0, 0.32, 0]}
           onClick={(e) => {
             e.stopPropagation();
@@ -1187,10 +1353,80 @@ export function TheaterArchitecture({
           </mesh>
         </group>
 
+        {/* 3. Framed Gold Certificate & Rolled Ribboned Diploma Scroll (Right — Certificates & Career) */}
+        <group
+          ref={topCertRef}
+          position={[-2.58, 3.54, -1.32]}
+          rotation={[0, Math.PI / 2 - 0.14, 0]}
+          onClick={(e) => {
+            e.stopPropagation();
+            toggleLibraryItem('honours-certs');
+          }}
+        >
+          {/* Mahogany Display Easel Base & Rear Prop Leg */}
+          <RoundedBox args={[0.38, 0.026, 0.18]} radius={0.008} position={[0, 0.013, -0.02]} castShadow receiveShadow>
+            <meshStandardMaterial color="#3b2314" roughness={0.55} />
+          </RoundedBox>
+          <mesh position={[0, 0.16, -0.1]} rotation={[0.36, 0, 0]} castShadow>
+            <boxGeometry args={[0.04, 0.32, 0.022]} />
+            <meshStandardMaterial color="#3b2314" roughness={0.55} />
+          </mesh>
+          {/* Angled Gold-Trimmed Museum Certificate Plaque */}
+          <group position={[0, 0.23, -0.01]} rotation={[-0.16, 0, 0]}>
+            <RoundedBox args={[0.46, 0.36, 0.034]} radius={0.012} castShadow receiveShadow>
+              <meshStandardMaterial color="#3b2314" roughness={0.48} />
+            </RoundedBox>
+            <mesh position={[0, 0, 0.018]}>
+              <planeGeometry args={[0.42, 0.32]} />
+              <meshStandardMaterial
+                color="#d4af37"
+                emissive="#f59e0b"
+                emissiveIntensity={selectedLibraryItem === 'honours-certs' ? 0.5 : isBookshelfHighlighted ? 0.25 : 0.1}
+                roughness={0.3}
+                metalness={0.8}
+              />
+            </mesh>
+            <mesh position={[0, 0, 0.021]}>
+              <planeGeometry args={[0.39, 0.29]} />
+              <meshStandardMaterial
+                map={topCertTex}
+                emissive="#ffffff"
+                emissiveMap={topCertTex}
+                emissiveIntensity={isLight ? 0.22 : 0.42}
+                roughness={0.45}
+              />
+            </mesh>
+          </group>
+          {/* Rolled Parchment Diploma Scroll tied with Crimson Silk Ribbon in front */}
+          <group position={[0.02, 0.048, 0.125]} rotation={[0, 0.12, Math.PI / 2]}>
+            <mesh castShadow>
+              <cylinderGeometry args={[0.042, 0.042, 0.38, 18]} />
+              <meshStandardMaterial color="#fbf3e2" roughness={0.74} />
+            </mesh>
+            {/* Hollow scroll ends */}
+            {[-0.191, 0.191].map((ey, ei) => (
+              <mesh key={`scroll-end-${ei}`} position={[0, ey, 0]} rotation={[Math.PI / 2, 0, 0]}>
+                <circleGeometry args={[0.024, 14]} />
+                <meshStandardMaterial color="#d4c19e" roughness={0.85} />
+              </mesh>
+            ))}
+            {/* Crimson Ribbon Band & Bow */}
+            <mesh>
+              <cylinderGeometry args={[0.046, 0.046, 0.056, 18]} />
+              <meshStandardMaterial color="#be123c" roughness={0.48} />
+            </mesh>
+            <mesh position={[0.044, 0, 0.01]} rotation={[0, 0.3, 0]}>
+              <sphereGeometry args={[0.018, 10, 10]} />
+              <meshStandardMaterial color="#e11d48" roughness={0.45} />
+            </mesh>
+          </group>
+        </group>
+
         <group
           ref={eduBcaRef}
-          position={[-2.58, 2.52, -2.32]}
+          position={[-2.58, 2.5, stackedEduEntries.length > 4 ? -2.5 : -2.36]}
           rotation={[0, Math.PI / 2 - 0.1, -0.12]}
+          scale={stackedEduEntries.length > 4 ? 0.8 : 0.88}
           onClick={(e) => {
             e.stopPropagation();
             toggleLibraryItem(topEduEntry?.id || 'bca');
@@ -1210,106 +1446,133 @@ export function TheaterArchitecture({
         </group>
 
         {stackedEduEntries.map((edu, ei) => {
-          const stackH = stackedEduEntries.length > 2 ? 0.12 : 0.155;
-          const yPos = 2.34 + ei * (stackH + 0.015);
+          const twoStacks = stackedEduEntries.length > 4;
+          const stackCol = twoStacks && ei >= 4 ? 1 : 0;
+          const idxInCol = twoStacks ? ei % 4 : ei;
+          const colCount = twoStacks ? (stackCol === 0 ? 4 : stackedEduEntries.length - 4) : stackedEduEntries.length;
+          const stackH = Math.min(0.135, Math.max(0.088, 0.46 / Math.max(1, colCount)));
+          const bookWidthZ = twoStacks ? 0.48 : 0.58;
+          const zPos = twoStacks ? (stackCol === 0 ? -1.84 : -1.3) : -1.48;
+          const yPos = 2.33 + idxInCol * (stackH + 0.012);
           return (
             <group
               key={edu.id}
               ref={(el) => {
                 eduBookRefs.current[edu.id] = el;
               }}
-              position={[-2.56, yPos, -1.46]}
+              position={[-2.56, yPos, zPos]}
               onClick={(e) => {
                 e.stopPropagation();
                 toggleLibraryItem(edu.id);
               }}
             >
-              <RoundedBox args={[0.42, stackH, 0.64]} radius={0.016} castShadow>
+              <RoundedBox args={[0.4, stackH, bookWidthZ]} radius={0.015} castShadow>
                 <meshStandardMaterial color={EDU_BOOK_COLORS[ei % EDU_BOOK_COLORS.length]} roughness={0.65} />
               </RoundedBox>
-              <mesh position={[0.214, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
-                <planeGeometry args={[0.6, stackH - 0.03]} />
+              <mesh position={[0.204, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
+                <planeGeometry args={[bookWidthZ - 0.04, stackH - 0.024]} />
                 <meshStandardMaterial map={stackedEduSpineTextures[ei]} emissive="#ffffff" emissiveMap={stackedEduSpineTextures[ei]} emissiveIntensity={0.35} />
               </mesh>
             </group>
           );
         })}
 
-        {/* SHELF 3: HONOURS & CERTIFICATES — Small background-free wood-lip text */}
+        {/* SHELF 3: HONOURS & CERTIFICATES — Dynamically Auto-Scaled Trophies, Medals & Certificate Scrolls! */}
         <mesh position={[-2.292, 1.64, -1.94]} rotation={[0, Math.PI / 2, 0]}>
           <planeGeometry args={[1.64, 0.068]} />
           <meshBasicMaterial map={honoursSignTex} transparent depthWrite={false} />
         </mesh>
 
-        <group
-          ref={trophyRef}
-          position={[-2.5, 1.68, -2.52]}
-          onClick={(e) => {
-            e.stopPropagation();
-            toggleLibraryItem('honours-trophy');
-          }}
-        >
-          <mesh position={[0, 0.05, 0]} castShadow>
-            <boxGeometry args={[0.18, 0.1, 0.18]} />
-            <meshStandardMaterial color="#271c15" roughness={0.55} />
-          </mesh>
-          <mesh position={[0, 0.16, 0]} castShadow>
-            <cylinderGeometry args={[0.032, 0.05, 0.12, 14]} />
-            <meshStandardMaterial color="#f5b83d" roughness={0.28} metalness={0.82} />
-          </mesh>
-          <mesh position={[0, 0.3, 0]} castShadow>
-            <cylinderGeometry args={[0.12, 0.065, 0.19, 18]} />
-            <meshStandardMaterial color="#fbbf24" emissive="#f59e0b" emissiveIntensity={selectedLibraryItem === 'honours-trophy' ? 0.65 : 0.14} roughness={0.25} metalness={0.85} />
-          </mesh>
-          {[-0.12, 0.12].map((hx) => (
-            <mesh key={`th-${hx}`} position={[hx, 0.3, 0]}>
-              <torusGeometry args={[0.045, 0.012, 8, 14]} />
-              <meshStandardMaterial color="#fbbf24" roughness={0.25} metalness={0.85} />
-            </mesh>
-          ))}
-        </group>
+        {honourShelfItems.map((item) => {
+          const isPicked = selectedLibraryItem === item.id;
+          const baseY = item.kind === 'medal' ? 1.8 : item.kind === 'scroll' ? 1.74 : 1.68;
+          const restRy = item.kind === 'medal' ? Math.PI / 2 : item.kind === 'scroll' ? 0.14 : 0;
+          return (
+            <group
+              key={item.id}
+              ref={(el) => {
+                honourItemRefs.current[item.id] = el;
+              }}
+              position={[-2.5 + item.xOffset, baseY, item.z]}
+              rotation={[0, restRy, 0]}
+              scale={item.scale}
+              onClick={(e) => {
+                e.stopPropagation();
+                toggleLibraryItem(item.id);
+              }}
+            >
+              {item.kind === 'trophy' && (
+                <>
+                  <mesh position={[0, 0.045, 0]} castShadow>
+                    <boxGeometry args={[0.16, 0.09, 0.16]} />
+                    <meshStandardMaterial color="#271c15" roughness={0.55} />
+                  </mesh>
+                  <mesh position={[0, 0.145, 0]} castShadow>
+                    <cylinderGeometry args={[0.028, 0.044, 0.11, 14]} />
+                    <meshStandardMaterial color="#f5b83d" roughness={0.28} metalness={0.82} />
+                  </mesh>
+                  <mesh position={[0, 0.275, 0]} castShadow>
+                    <cylinderGeometry args={[0.105, 0.058, 0.17, 18]} />
+                    <meshStandardMaterial
+                      color="#fbbf24"
+                      emissive="#f59e0b"
+                      emissiveIntensity={isPicked ? 0.7 : 0.14}
+                      roughness={0.24}
+                      metalness={0.86}
+                    />
+                  </mesh>
+                  {[-0.105, 0.105].map((hx) => (
+                    <mesh key={`th-${hx}`} position={[hx, 0.275, 0]}>
+                      <torusGeometry args={[0.04, 0.011, 8, 14]} />
+                      <meshStandardMaterial color="#fbbf24" roughness={0.25} metalness={0.85} />
+                    </mesh>
+                  ))}
+                </>
+              )}
 
-        <group
-          ref={medalRef}
-          position={[-2.5, 1.84, -2.0]}
-          rotation={[0, Math.PI / 2, 0]}
-          onClick={(e) => {
-            e.stopPropagation();
-            toggleLibraryItem('honours-taekwondo');
-          }}
-        >
-          <mesh position={[-0.04, 0.15, 0]} rotation={[0, 0, -0.25]}>
-            <boxGeometry args={[0.04, 0.24, 0.015]} />
-            <meshStandardMaterial color="#dc2626" roughness={0.7} />
-          </mesh>
-          <mesh position={[0.04, 0.15, 0]} rotation={[0, 0, 0.25]}>
-            <boxGeometry args={[0.04, 0.24, 0.015]} />
-            <meshStandardMaterial color="#dc2626" roughness={0.7} />
-          </mesh>
-          <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
-            <cylinderGeometry args={[0.12, 0.12, 0.036, 22]} />
-            <meshStandardMaterial color="#fbbf24" emissive="#f59e0b" emissiveIntensity={selectedLibraryItem === 'honours-taekwondo' ? 0.7 : 0.15} roughness={0.22} metalness={0.88} />
-          </mesh>
-        </group>
+              {item.kind === 'medal' && (
+                <>
+                  <mesh position={[-0.036, 0.135, 0]} rotation={[0, 0, -0.24]}>
+                    <boxGeometry args={[0.036, 0.21, 0.014]} />
+                    <meshStandardMaterial color={item.ribbonColor} roughness={0.7} />
+                  </mesh>
+                  <mesh position={[0.036, 0.135, 0]} rotation={[0, 0, 0.24]}>
+                    <boxGeometry args={[0.036, 0.21, 0.014]} />
+                    <meshStandardMaterial color={item.ribbonColor} roughness={0.7} />
+                  </mesh>
+                  <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
+                    <cylinderGeometry args={[0.105, 0.105, 0.032, 22]} />
+                    <meshStandardMaterial
+                      color="#fbbf24"
+                      emissive="#f59e0b"
+                      emissiveIntensity={isPicked ? 0.72 : 0.16}
+                      roughness={0.22}
+                      metalness={0.88}
+                    />
+                  </mesh>
+                </>
+              )}
 
-        <group
-          ref={certScrollRef}
-          position={[-2.52, 1.76, -1.44]}
-          rotation={[0, 0.15, 0]}
-          onClick={(e) => {
-            e.stopPropagation();
-            toggleLibraryItem('honours-certs');
-          }}
-        >
-          <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
-            <cylinderGeometry args={[0.075, 0.075, 0.58, 18]} />
-            <meshStandardMaterial color="#fcf5e5" emissive="#f5a623" emissiveIntensity={selectedLibraryItem === 'honours-certs' ? 0.25 : 0} roughness={0.72} />
-          </mesh>
-          <mesh rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.082, 0.082, 0.095, 18]} />
-            <meshStandardMaterial color="#e11d48" roughness={0.5} />
-          </mesh>
-        </group>
+              {item.kind === 'scroll' && (
+                <>
+                  <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
+                    <cylinderGeometry args={[0.055, 0.055, 0.36, 18]} />
+                    <meshStandardMaterial
+                      color="#fcf5e5"
+                      emissive="#f5a623"
+                      emissiveIntensity={isPicked ? 0.32 : 0}
+                      roughness={0.72}
+                    />
+                  </mesh>
+                  <mesh rotation={[0, 0, Math.PI / 2]}>
+                    <cylinderGeometry args={[0.061, 0.061, 0.068, 18]} />
+                    <meshStandardMaterial color={item.ribbonColor} roughness={0.48} />
+                  </mesh>
+                </>
+              )}
+            </group>
+          );
+        })}
 
         <group
           position={[-2.18, FLOOR_Y + 0.28, -1.08]}
@@ -1431,42 +1694,11 @@ export function TheaterArchitecture({
           </mesh>
         ))}
 
-        {/* 1. Pair of Realistic Football Boots (White & Gold Cleats with Studs!) */}
-        <group position={[-2.68, 3.28, 1.12]} rotation={[0, Math.PI / 2 - 0.18, 0]}>
-          {[-0.085, 0.085].map((bx, bi) => (
-            <group key={`fboot-${bi}`} position={[bx, 0, bi === 0 ? 0.02 : -0.02]} rotation={[0, bi === 0 ? 0.1 : -0.1, 0]}>
-              {/* Soleplate + Metallic Cleat Studs */}
-              <RoundedBox args={[0.095, 0.022, 0.24]} radius={0.008} position={[0, 0.022, 0]} castShadow>
-                <meshStandardMaterial color="#181c26" roughness={0.45} metalness={0.35} />
-              </RoundedBox>
-              {[[-0.03, -0.07], [0.03, -0.07], [-0.03, 0.02], [0.03, 0.02], [0, 0.085]].map(([sx, sz], si) => (
-                <mesh key={`stud-${si}`} position={[sx, 0.006, sz]}>
-                  <cylinderGeometry args={[0.007, 0.005, 0.014, 8]} />
-                  <meshStandardMaterial color="#d4af37" roughness={0.25} metalness={0.85} />
-                </mesh>
-              ))}
-              {/* Sleek White Leather Upper + Ankle Knit Collar */}
-              <RoundedBox args={[0.09, 0.072, 0.225]} radius={0.026} position={[0, 0.062, -0.004]} castShadow>
-                <meshStandardMaterial color="#f8fafc" roughness={0.45} />
-              </RoundedBox>
-              <RoundedBox args={[0.082, 0.044, 0.095]} radius={0.02} position={[0, 0.104, -0.064]} castShadow>
-                <meshStandardMaterial color="#1e293b" roughness={0.75} />
-              </RoundedBox>
-              {/* Gold CR7 Dynamic Side Accent Stripe + Laces */}
-              <mesh position={[0.046, 0.064, 0.01]}>
-                <boxGeometry args={[0.005, 0.018, 0.13]} />
-                <meshStandardMaterial color="#d4af37" roughness={0.28} metalness={0.82} />
-              </mesh>
-              <mesh position={[0, 0.1, 0.025]}>
-                <boxGeometry args={[0.052, 0.008, 0.065]} />
-                <meshStandardMaterial color="#d4af37" roughness={0.4} />
-              </mesh>
-            </group>
-          ))}
-        </group>
+        {/* 1 & 4. Sculpted Realistic CR7 Mercurial Football Boots + LeBron Signature Basketball Shoes + Brushed-Metal Photo Frames! */}
+        <AthleteShelfShowcase isLight={isLight} />
 
         {/* 2. Realistic RGB Mechanical Gaming Keyboard on Display Stand */}
-        <group position={[-2.68, 3.28, 0.58]} rotation={[0, Math.PI / 2, 0]}>
+        <group position={[-2.68, 3.28, 0.6]} rotation={[0, Math.PI / 2, 0]}>
           {/* Mini Display Stand Cradles */}
           {[-0.14, 0.14].map((sx) => (
             <RoundedBox key={`kbstand-${sx}`} args={[0.03, 0.09, 0.1]} radius={0.006} position={[sx, 0.045, -0.02]} castShadow>
@@ -1502,7 +1734,7 @@ export function TheaterArchitecture({
         </group>
 
         {/* 3. Pro RGB Gaming Headset on Matte Black Stand */}
-        <group position={[-2.68, 3.28, 0.16]} rotation={[0, Math.PI / 2 - 0.15, 0]}>
+        <group position={[-2.68, 3.28, 0.25]} rotation={[0, Math.PI / 2 - 0.15, 0]}>
           <mesh position={[0, 0.012, 0]} castShadow>
             <cylinderGeometry args={[0.075, 0.085, 0.024, 18]} />
             <meshStandardMaterial color="#141822" roughness={0.4} metalness={0.6} />
@@ -1534,35 +1766,6 @@ export function TheaterArchitecture({
             <cylinderGeometry args={[0.005, 0.004, 0.12, 8]} />
             <meshStandardMaterial color="#334155" roughness={0.5} />
           </mesh>
-        </group>
-
-        {/* 4. Pair of Realistic High-Top Basketball Boots (Red / Black / White!) */}
-        <group position={[-2.68, 3.28, -0.18]} rotation={[0, Math.PI / 2 + 0.16, 0]}>
-          {[-0.085, 0.085].map((bx, bi) => (
-            <group key={`bboot-${bi}`} position={[bx, 0, bi === 0 ? -0.015 : 0.015]} rotation={[0, bi === 0 ? -0.08 : 0.08, 0]}>
-              {/* Crisp White Rubber Cupsole */}
-              <RoundedBox args={[0.102, 0.032, 0.245]} radius={0.01} position={[0, 0.016, 0]} castShadow>
-                <meshStandardMaterial color="#f8fafc" roughness={0.58} />
-              </RoundedBox>
-              {/* Crimson Red Toe-Box & Leather Upper */}
-              <RoundedBox args={[0.096, 0.075, 0.225]} radius={0.024} position={[0, 0.064, -0.005]} castShadow>
-                <meshStandardMaterial color="#dc2626" roughness={0.58} />
-              </RoundedBox>
-              {/* High-Top Black & Red Padded Ankle Collar */}
-              <RoundedBox args={[0.098, 0.086, 0.12]} radius={0.024} position={[0, 0.132, -0.058]} castShadow>
-                <meshStandardMaterial color="#141720" roughness={0.65} />
-              </RoundedBox>
-              {/* White Tongue & Laces + Side Accent */}
-              <mesh position={[0, 0.128, 0.018]}>
-                <boxGeometry args={[0.054, 0.055, 0.02]} />
-                <meshStandardMaterial color="#f8fafc" roughness={0.6} />
-              </mesh>
-              <mesh position={[0.049, 0.068, 0.005]}>
-                <boxGeometry args={[0.005, 0.022, 0.11]} />
-                <meshStandardMaterial color="#141720" roughness={0.45} />
-              </mesh>
-            </group>
-          ))}
         </group>
       </group>
 
@@ -1599,7 +1802,10 @@ export function TheaterArchitecture({
         <RoundedBox args={[1.26, 0.1, 2.92]} radius={0.025} smoothness={3} position={[-2.31, 1.33, 0.62]} castShadow receiveShadow material={roomMats.deskWood} />
         <RoundedBox args={[1.18, 1.06, 0.1]} radius={0.02} position={[-2.31, FLOOR_Y + 0.53, 2.0]} castShadow receiveShadow material={roomMats.deskDark} />
 
-        {/* PROJECTS DRAWER */}
+        {/* 🖥️ Full-Tower RGB Gaming PC (CPU) tucked neatly under the right side of the desk (almost touching the underside!) */}
+        <GamingCpuTower position={[-2.24, FLOOR_Y, 0.2]} isLight={isLight} scale={1.66} />
+
+        {/* MULTI-DRAWER PROJECTS CABINET (6 Projects Max per Drawer -> Drawers 1, 2 & 3 Open Dynamically!) */}
         <group
           onClick={(e) => {
             e.stopPropagation();
@@ -1615,84 +1821,121 @@ export function TheaterArchitecture({
             <meshStandardMaterial color={palette.deskDark} roughness={0.7} />
           </RoundedBox>
 
-          {[0.46, 0.79].map((dy, idx) => (
-            <group key={`drawer-${idx}`} position={[-1.72, dy, -0.44]}>
-              <RoundedBox args={[0.04, 0.27, 0.66]} radius={0.01}>
-                <meshStandardMaterial
-                  color={palette.deskWood}
-                  emissive={isDrawerHighlighted ? getZoneAccent('projects') : '#000000'}
-                  emissiveIntensity={isDrawerHighlighted ? 0.15 : 0}
-                  roughness={0.65}
-                />
-              </RoundedBox>
-              <mesh position={[0.03, 0, 0]}>
-                <boxGeometry args={[0.025, 0.03, 0.18]} />
-                <meshStandardMaterial color={palette.metal} roughness={0.35} metalness={0.6} />
-              </mesh>
-            </group>
-          ))}
+          {DRAWER_Y_LEVELS.map((dy, dIdx) => {
+            const drawerProjs = projectDrawers[dIdx] || [];
+            const hasProjects = drawerProjs.length > 0;
+            const isDrawerActive =
+              focusedZone === 'projects' &&
+              Math.min(2, Math.floor(activeProjectIndex / PROJECTS_PER_DRAWER)) === dIdx;
+            const folderStep =
+              drawerProjs.length > 1
+                ? Math.min(0.088, 0.44 / (drawerProjs.length - 1))
+                : 0;
 
-          <group ref={topDrawerRef} position={[0.14, 0, 0]}>
-            <mesh position={[-2.04, 1.04, -0.44]} castShadow>
-              <boxGeometry args={[0.64, 0.16, 0.6]} />
-              <meshStandardMaterial color={palette.deskDark} roughness={0.75} />
-            </mesh>
+            return (
+              <group
+                key={`proj-drawer-${dIdx}`}
+                ref={(el) => {
+                  drawerRefs.current[dIdx] = el;
+                }}
+                position={[dIdx === 0 ? 0.14 : 0, dy, 0]}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (hasProjects) {
+                    const startIdx = dIdx * PROJECTS_PER_DRAWER;
+                    const endIdx = startIdx + drawerProjs.length - 1;
+                    if (activeProjectIndex < startIdx || activeProjectIndex > endIdx) {
+                      onSelectProjectIndex?.(startIdx);
+                    }
+                  }
+                  if (focusedZone !== 'projects') onSelectObject?.('projects');
+                }}
+              >
+                {/* Sliding Drawer Interior Tray */}
+                <mesh position={[-2.04, -0.08, -0.44]} castShadow>
+                  <boxGeometry args={[0.64, 0.16, 0.6]} />
+                  <meshStandardMaterial color={palette.deskDark} roughness={0.75} />
+                </mesh>
 
-            {portfolio.projects.slice(0, 7).map((proj, fi) => {
-              const col = FOLDER_COLORS[fi % FOLDER_COLORS.length];
-              const isSelected = fi === activeProjectIndex;
-              const folderStep = Math.min(0.085, 0.42 / Math.max(1, Math.min(portfolio.projects.length, 7) - 1));
-              return (
-                <group
-                  key={proj.id}
-                  ref={(el) => {
-                    folderRefs.current[fi] = el;
-                  }}
-                  position={[-1.8 - fi * folderStep, 1.13, -0.44]}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onSelectProjectIndex?.(fi);
-                    if (focusedZone !== 'projects') onSelectObject?.('projects');
-                  }}
-                >
-                  <mesh castShadow>
-                    <boxGeometry args={[0.055, isSelected ? 0.24 : 0.19, 0.54]} />
+                {/* Up to 6 Color-Coded Project Folders inside this Drawer */}
+                {drawerProjs.map((proj, slotIdx) => {
+                  const globalIdx = dIdx * PROJECTS_PER_DRAWER + slotIdx;
+                  const col = FOLDER_COLORS[globalIdx % FOLDER_COLORS.length];
+                  const isSelected = globalIdx === activeProjectIndex;
+                  return (
+                    <group
+                      key={proj.id}
+                      ref={(el) => {
+                        folderRefs.current[globalIdx] = el;
+                      }}
+                      position={[-1.8 - slotIdx * folderStep, 0.01, -0.44]}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSelectProjectIndex?.(globalIdx);
+                        if (focusedZone !== 'projects') onSelectObject?.('projects');
+                      }}
+                    >
+                      <mesh castShadow>
+                        <boxGeometry args={[0.055, isSelected ? 0.24 : 0.19, 0.54]} />
+                        <meshStandardMaterial
+                          color={col}
+                          emissive={col}
+                          emissiveIntensity={
+                            isSelected && focusedZone === 'projects'
+                              ? 0.55
+                              : isDrawerHighlighted
+                                ? 0.25
+                                : 0.08
+                          }
+                          roughness={0.48}
+                        />
+                      </mesh>
+                      <mesh position={[0.015, 0.02, 0]}>
+                        <boxGeometry args={[0.012, 0.16, 0.44]} />
+                        <meshStandardMaterial color="#f8fafc" roughness={0.8} />
+                      </mesh>
+                    </group>
+                  );
+                })}
+
+                {/* Drawer Front Panel + Metallic Pull Handle */}
+                <group position={[-1.72, 0, -0.44]}>
+                  <RoundedBox args={[0.045, 0.27, 0.66]} radius={0.01} castShadow>
                     <meshStandardMaterial
-                      color={col}
-                      emissive={col}
-                      emissiveIntensity={isSelected && focusedZone === 'projects' ? 0.55 : isDrawerHighlighted ? 0.25 : 0.08}
-                      roughness={0.48}
+                      color={palette.deskWood}
+                      emissive={
+                        isDrawerActive || (isDrawerHighlighted && hasProjects)
+                          ? getZoneAccent('projects')
+                          : '#000000'
+                      }
+                      emissiveIntensity={
+                        isDrawerActive ? 0.28 : isDrawerHighlighted && hasProjects ? 0.16 : 0
+                      }
+                      roughness={0.62}
+                    />
+                  </RoundedBox>
+                  <mesh position={[0.035, 0, 0]}>
+                    <boxGeometry args={[0.028, 0.032, 0.2]} />
+                    <meshStandardMaterial
+                      color={
+                        isDrawerActive || (isDrawerHighlighted && hasProjects)
+                          ? getZoneAccent('projects')
+                          : palette.metal
+                      }
+                      emissive={
+                        isDrawerActive || (isDrawerHighlighted && hasProjects)
+                          ? getZoneAccent('projects')
+                          : '#000000'
+                      }
+                      emissiveIntensity={isDrawerActive ? 0.78 : hasProjects && isDrawerHighlighted ? 0.45 : 0}
+                      roughness={0.32}
+                      metalness={0.65}
                     />
                   </mesh>
-                  <mesh position={[0.015, 0.02, 0]}>
-                    <boxGeometry args={[0.012, 0.16, 0.44]} />
-                    <meshStandardMaterial color="#f8fafc" roughness={0.8} />
-                  </mesh>
                 </group>
-              );
-            })}
-
-            <group position={[-1.72, 1.12, -0.44]}>
-              <RoundedBox args={[0.045, 0.27, 0.66]} radius={0.01} castShadow>
-                <meshStandardMaterial
-                  color={palette.deskWood}
-                  emissive={isDrawerHighlighted ? getZoneAccent('projects') : '#000000'}
-                  emissiveIntensity={isDrawerHighlighted ? 0.24 : 0}
-                  roughness={0.62}
-                />
-              </RoundedBox>
-              <mesh position={[0.035, 0, 0]}>
-                <boxGeometry args={[0.028, 0.032, 0.2]} />
-                <meshStandardMaterial
-                  color={isDrawerHighlighted ? getZoneAccent('projects') : palette.metal}
-                  emissive={isDrawerHighlighted ? getZoneAccent('projects') : '#000000'}
-                  emissiveIntensity={isDrawerHighlighted ? 0.7 : 0}
-                  roughness={0.32}
-                  metalness={0.65}
-                />
-              </mesh>
-            </group>
-          </group>
+              </group>
+            );
+          })}
 
           <group
             ref={projectCardRef}
@@ -2121,6 +2364,9 @@ export function TheaterArchitecture({
             <RoundedBox args={[0.09, 0.05, 0.44]} radius={0.02} position={[0, 0.04, 0.03]} castShadow material={roomMats.chairFrame} />
           </group>
         ))}
+
+        {/* 🐱 Cozy Ginger-Cream Tabby Cat on the Office Chair (Light: Sitting Awake · Dark: Curled Sleeping!) */}
+        <ChairCat isLight={isLight} position={[0.02, 0.65, 0.05]} rotation={[0, 1.98, 0]} />
       </group>
 
       {/* ═══════════════════════════════════════════════════════════════════════
@@ -2175,8 +2421,11 @@ export function TheaterArchitecture({
           <RoundedBox args={[0.76, 0.56, 0.25]} radius={0.1} smoothness={4} position={[0.12, 0.92, -0.48]} rotation={[-0.25, -0.12, -0.05]} castShadow receiveShadow material={roomMats.pillowB} />
           <RoundedBox args={[0.64, 0.52, 0.24]} radius={0.095} smoothness={4} position={[0.84, 0.9, -0.36]} rotation={[-0.18, -0.58, -0.08]} castShadow receiveShadow material={roomMats.pillowC} />
 
+          {/* 🐶 Cozy Golden Retriever Companion Dog on the Sofa (Light: Sitting Awake · Dark: Lying Sleeping!) */}
+          <SofaDog isLight={isLight} position={[-0.82, 0.72, 0.14]} rotation={[0, 0.42, 0]} />
+
           {/* 📖 Levitating 3D Hardcover Bio Book with Real 180° Turning Paper Sheet */}
-          <group ref={journalRef} position={[-0.18, 0.75, 0.22]} rotation={[0, 0.18, 0]}>
+          <group ref={journalRef} position={[-0.02, 0.75, 0.22]} rotation={[0, 0.18, 0]}>
             <RoundedBox args={[0.88, 0.028, 0.58]} radius={0.012} castShadow>
               <meshStandardMaterial color="#2c4460" roughness={0.62} />
             </RoundedBox>
@@ -2238,7 +2487,7 @@ export function TheaterArchitecture({
           </group>
 
           {/* 🥋 Taekwondo Black Belt */}
-          <group ref={beltRef} position={[0.66, 0.76, 0.26]} rotation={[0, -0.35, 0]}>
+          <group ref={beltRef} position={[0.72, 0.76, 0.3]} rotation={[0, -0.35, 0]}>
             <RoundedBox args={[0.46, 0.075, 0.15]} radius={0.025} castShadow>
               <meshStandardMaterial color="#14171f" roughness={0.85} />
             </RoundedBox>

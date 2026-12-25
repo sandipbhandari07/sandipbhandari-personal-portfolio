@@ -1626,20 +1626,27 @@ export function createLibraryItemCardTexture(
     const entry = portfolio.timeline.find((t) => t.id === itemId);
 
     if (entry) {
-      const accent = '#38bdf8';
+      const isHonour = entry.kind === 'Achievement' || entry.kind === 'Certification';
+      const accent = isHonour ? '#f5a623' : '#38bdf8';
+      const badgeIcon =
+        entry.kind === 'Achievement'
+          ? '🏆'
+          : entry.kind === 'Certification'
+            ? '📜'
+            : '🎓';
       ctx.fillStyle = accent;
       ctx.fillRect(0, 0, 960, 18);
       ctx.font = 'bold 24px monospace';
-      ctx.fillText(`🎓 ${entry.kind.toUpperCase()}  ·  ${entry.period}`, 52, 74);
+      ctx.fillText(`${badgeIcon} ${entry.kind.toUpperCase()}  ·  ${entry.period}`, 52, 74);
 
       ctx.fillStyle = ink;
-      ctx.font = 'bold 48px sans-serif';
+      ctx.font = 'bold 46px sans-serif';
       wrapLines(ctx, entry.title, 856)
         .slice(0, 2)
-        .forEach((ln, i) => ctx.fillText(ln, 52, 146 + i * 58));
+        .forEach((ln, i) => ctx.fillText(ln, 52, 146 + i * 56));
 
       ctx.fillStyle = accent;
-      ctx.font = 'bold 30px sans-serif';
+      ctx.font = 'bold 28px sans-serif';
       ctx.fillText(
         `${entry.organization}${entry.subtitle ? ` (${entry.subtitle})` : ''}`,
         52,
@@ -1648,7 +1655,13 @@ export function createLibraryItemCardTexture(
 
       const bullets = entry.highlights?.length
         ? entry.highlights
-        : [`Completed ${entry.title} at ${entry.organization} (${entry.period}).`];
+        : [
+            entry.kind === 'Achievement'
+              ? `Awarded ${entry.title} at ${entry.organization} (${entry.period}).`
+              : entry.kind === 'Certification'
+                ? `Certified in ${entry.title} issued by ${entry.organization} (${entry.period}).`
+                : `Completed ${entry.title} at ${entry.organization} (${entry.period}).`,
+          ];
 
       bullets.slice(0, 3).forEach((b, i) => {
         const y = 304 + i * 96;
@@ -2579,5 +2592,138 @@ export function createDota2StatsTexture(): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
+  return tex;
+}
+
+/** Framed Certificate of Excellence Texture for the Experience Shelf Top */
+export function createTopCertificateTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 384;
+  const ctx = c.getContext('2d');
+  if (ctx) {
+    // Rich ivory parchment background
+    const grad = ctx.createLinearGradient(0, 0, 512, 384);
+    grad.addColorStop(0, '#fffdf7');
+    grad.addColorStop(1, '#f4ead5');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 512, 384);
+
+    // Ornate double gold filigree border
+    ctx.strokeStyle = '#c5922e';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(18, 18, 476, 348);
+    ctx.strokeStyle = '#d9b15f';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(30, 30, 452, 324);
+
+    // Corner gold diamonds
+    [
+      [30, 30],
+      [482, 30],
+      [30, 354],
+      [482, 354],
+    ].forEach(([cx, cy]) => {
+      ctx.fillStyle = '#b47b1e';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#9a6816';
+    ctx.font = 'bold 20px serif';
+    ctx.fillText('★  HONOURS & RECOGNITION  ★', 256, 78);
+
+    ctx.fillStyle = '#1e293b';
+    ctx.font = 'bold 38px serif';
+    ctx.fillText('CERTIFICATE', 256, 128);
+
+    ctx.fillStyle = '#64748b';
+    ctx.font = 'italic 18px serif';
+    ctx.fillText('OF ACHIEVEMENT & EXCELLENCE', 256, 158);
+
+    // Gold divider
+    ctx.fillStyle = '#d4a13d';
+    ctx.fillRect(116, 174, 280, 3);
+
+    // Recipient name
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 30px serif';
+    ctx.fillText('Sandip Bhandari', 256, 222);
+
+    // Decorative text lines
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(92, 246, 328, 6);
+    ctx.fillRect(126, 264, 260, 6);
+
+    // Signature lines
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(82, 322);
+    ctx.lineTo(196, 322);
+    ctx.moveTo(316, 322);
+    ctx.lineTo(430, 322);
+    ctx.stroke();
+
+    // Crimson ribbon tails & embossed gold seal
+    ctx.fillStyle = '#be123c';
+    ctx.beginPath();
+    ctx.moveTo(240, 308);
+    ctx.lineTo(226, 356);
+    ctx.lineTo(244, 344);
+    ctx.lineTo(256, 356);
+    ctx.lineTo(256, 308);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(272, 308);
+    ctx.lineTo(286, 356);
+    ctx.lineTo(268, 344);
+    ctx.lineTo(256, 356);
+    ctx.lineTo(256, 308);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#d97706';
+    ctx.beginPath();
+    ctx.arc(256, 304, 26, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.arc(256, 304, 19, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#92400e';
+    ctx.font = 'bold 18px sans-serif';
+    ctx.fillText('★', 256, 311);
+
+    ctx.textAlign = 'left';
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/** Cozy Soft Translucent "Z" Sprite Texture for Dark-Mode Sleeping Pets */
+export function createSleepZTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  if (ctx) {
+    ctx.clearRect(0, 0, 128, 128);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 84px sans-serif';
+    ctx.shadowColor = 'rgba(253, 230, 138, 0.7)';
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = '#fef3c7';
+    ctx.fillText('Z', 64, 66);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }

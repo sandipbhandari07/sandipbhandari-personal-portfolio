@@ -65,7 +65,7 @@ interface RoomHotspotDef {
 
 const ROOM_HOTSPOTS: RoomHotspotDef[] = [
   { zone: 'lobby', label: 'Intro', worldPos: [-2.56, 3.04, 0.72] },
-  { zone: 'experience', label: 'Experience', worldPos: [-2.42, 3.92, -2.02] },
+  { zone: 'experience', label: 'Experience', worldPos: [-2.42, 4.18, -1.94] },
   { zone: 'skills', label: 'Skills', worldPos: [-2.05, 1.98, -0.35] },
   { zone: 'projects', label: 'Projects', worldPos: [-1.32, 1.18, -0.44] },
   { zone: 'about', label: 'About Me', worldPos: [-0.72, 1.72, -2.18] },

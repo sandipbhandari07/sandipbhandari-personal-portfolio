@@ -13,6 +13,7 @@ import {
   createSpotifyIUTexture,
   createVinylCDTexture,
 } from './dioramaTextures';
+import { iuMusicPlayer } from '@/lib/iuMusicPlayer';
 
 const FLOOR_Y = 0.26;
 
@@ -38,7 +39,36 @@ export function PersonalBelongings({
   onToggleDotaCard,
   onNotifyHobby,
 }: PersonalBelongingsProps) {
-  const [iuPlaying, setIuPlaying] = useState(true);
+  // Album CD starts neatly closed; clicking opens the CD and plays royalty-free IU-inspired music (3D mode only!)
+  const [iuPlaying, setIuPlaying] = useState(false);
+
+  // Audio refs (CR7 user-uploaded SIUUUUU! sound effect synced with 3D text fade-out)
+  const cr7AudioRef = useRef<HTMLAudioElement | null>(null);
+  const cr7AudioStartedRef = useRef(false);
+
+  useEffect(() => {
+    const audio = new Audio(`${import.meta.env.BASE_URL}audio/cr7-siuuu.mp4`);
+    audio.preload = 'auto';
+    audio.volume = 0.92;
+    cr7AudioRef.current = audio;
+
+    return () => {
+      audio.pause();
+      audio.currentTime = 0;
+      cr7AudioRef.current = null;
+      // Guarantee IU music stops immediately whenever 3D View unmounts (e.g. Simple View selected!)
+      iuMusicPlayer.stop();
+    };
+  }, []);
+
+  // Keep IU royalty-free music strictly tied to Album CD open/closed state
+  useEffect(() => {
+    if (iuPlaying) {
+      iuMusicPlayer.start();
+    } else {
+      iuMusicPlayer.stop();
+    }
+  }, [iuPlaying]);
 
   // Animation refs
   const cr7GroupRef = useRef<THREE.Group | null>(null);
@@ -142,22 +172,40 @@ export function PersonalBelongings({
           cr7RingRef.current.visible = false;
         }
       }
-      // Animated "SIUUUUU!!" 3D floating text burst on landing, then smoothly fades out!
+      // Animated "SIUUUUU!!" 3D floating text burst on landing + synced real SIUUU audio with matching fade-out!
       if (cr7SiuuuTextRef.current && cr7SiuuuMatRef.current) {
         const p = cr7AnimTime.current;
+        const audio = cr7AudioRef.current;
         if (p >= 0.66 && p < 2.02) {
           const tp = (p - 0.66) / 1.36; // 0..1 across landing & fade
           cr7SiuuuTextRef.current.visible = true;
+          // Trigger user's real CR7 SIUUU sound effect right when the text pops up!
+          if (!cr7AudioStartedRef.current && audio) {
+            cr7AudioStartedRef.current = true;
+            audio.muted = false;
+            audio.currentTime = 0;
+            audio.volume = 0.92;
+            audio.play().catch(() => {});
+          }
           // Pop-in spring then gentle upward float
           const pop = tp < 0.16 ? THREE.MathUtils.lerp(0.2, 1.18, tp / 0.16) : tp < 0.3 ? THREE.MathUtils.lerp(1.18, 1.0, (tp - 0.16) / 0.14) : 1.0 + (tp - 0.3) * 0.08;
           cr7SiuuuTextRef.current.scale.setScalar(pop);
           cr7SiuuuTextRef.current.position.y = 0.68 + tp * 0.24;
-          // Hold full opacity, then smoothly fade out over final 38%
+          // Hold full opacity, then smoothly fade BOTH text AND audio volume out together over final 38%!
           const alpha = tp < 0.1 ? tp / 0.1 : tp < 0.62 ? 1.0 : Math.max(0, 1 - (tp - 0.62) / 0.38);
           cr7SiuuuMatRef.current.opacity = alpha;
+          if (audio && !audio.paused) {
+            const audioFade = tp < 0.62 ? 1.0 : Math.max(0, 1 - (tp - 0.62) / 0.38);
+            audio.volume = Math.max(0, Math.min(1, 0.92 * audioFade));
+          }
         } else {
           cr7SiuuuTextRef.current.visible = false;
           cr7SiuuuMatRef.current.opacity = 0;
+          if (p < 0 && cr7AudioStartedRef.current && audio) {
+            audio.pause();
+            audio.currentTime = 0;
+            cr7AudioStartedRef.current = false;
+          }
         }
       }
     }
@@ -170,9 +218,9 @@ export function PersonalBelongings({
       madridGlowRef.current.emissiveIntensity = 0.22 + madridPulseT.current * 1.1;
     }
 
-    // 3. Compact IU Spotify Desk Stand — Spinning Mini 3D Lilac CD + Tiny Rising Notes
+    // 3. Compact IU Spotify Desk Stand — Spinning Mini 3D Lilac CD (glides fully closed inside sleeve when stopped!)
     if (iuDiscRef.current) {
-      const targetX = iuPlaying ? 0.14 : 0.05;
+      const targetX = iuPlaying ? 0.16 : 0.03;
       iuDiscRef.current.position.x = THREE.MathUtils.damp(iuDiscRef.current.position.x, targetX, 5.5, dt);
       if (iuPlaying) {
         iuDiscRef.current.rotation.z -= dt * 2.5;
@@ -306,6 +354,24 @@ export function PersonalBelongings({
         onClick={(e) => {
           e.stopPropagation();
           cr7AnimTime.current = 0;
+          cr7AudioStartedRef.current = false;
+          // Unlock browser audio inside the click gesture so delayed landing playback always succeeds!
+          const audio = cr7AudioRef.current;
+          if (audio) {
+            audio.pause();
+            audio.muted = true;
+            audio.currentTime = 0;
+            audio
+              .play()
+              .then(() => {
+                audio.pause();
+                audio.muted = false;
+                audio.currentTime = 0;
+              })
+              .catch(() => {
+                audio.muted = false;
+              });
+          }
         }}
         onPointerOver={(e) => {
           e.stopPropagation();
@@ -512,15 +578,7 @@ export function PersonalBelongings({
         rotation={[0, Math.PI / 2 - 0.34, 0]}
         onClick={(e) => {
           e.stopPropagation();
-          setIuPlaying((prev) => {
-            const next = !prev;
-            onNotifyHobby?.(
-              next
-                ? '🎵 Now Playing: LILAC — IU (아이유) on Spotify!'
-                : '⏸️ Paused: LILAC — IU (Click stand to spin CD!)',
-            );
-            return next;
-          });
+          setIuPlaying((prev) => !prev);
         }}
         onPointerOver={(e) => {
           e.stopPropagation();
@@ -548,8 +606,8 @@ export function PersonalBelongings({
             />
           </mesh>
 
-          {/* Spinning Mini 3D Iridescent Lilac CD Disc peeking out from the right */}
-          <group ref={iuDiscRef} position={[0.14, 0.02, -0.006]}>
+          {/* Spinning Mini 3D Iridescent Lilac CD Disc (tucked inside sleeve when closed, slides out when playing!) */}
+          <group ref={iuDiscRef} position={[0.03, 0.02, -0.006]}>
             <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
               <cylinderGeometry args={[0.1, 0.1, 0.008, 28]} />
               <meshStandardMaterial
@@ -624,7 +682,6 @@ export function PersonalBelongings({
           onClick={(e) => {
             e.stopPropagation();
             basketballBounceT.current = 0;
-            onNotifyHobby?.('🏀 Basketball — High crossover dribble!');
           }}
           onPointerOver={(e) => {
             e.stopPropagation();
@@ -645,7 +702,6 @@ export function PersonalBelongings({
           onClick={(e) => {
             e.stopPropagation();
             footballBounceT.current = 0;
-            onNotifyHobby?.('⚽ Football — Keepie-uppie juggle!');
           }}
           onPointerOver={(e) => {
             e.stopPropagation();

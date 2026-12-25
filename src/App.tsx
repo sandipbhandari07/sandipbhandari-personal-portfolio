@@ -11,6 +11,7 @@ import { CINEMA_REELS, type ThemeMode } from '@/config/scene';
 import { type ProjectItem, type TheaterZoneId } from '@/data/portfolio';
 import { PortfolioProvider, usePortfolio } from '@/context/PortfolioContext';
 import { auth } from '@/lib/firebase';
+import { iuMusicPlayer } from '@/lib/iuMusicPlayer';
 import { CinemaScene } from '@/components/three/CinemaScene';
 import { SceneErrorBoundary } from '@/components/three/SceneErrorBoundary';
 import { ProjectDetailModal } from '@/components/hud/ProjectDetailModal';
@@ -64,11 +65,13 @@ function PortfolioAppShell() {
   }, [theme]);
 
   // Track scroll depth in Simple View for iPhone-style translucent glassy header bar
+  // Also guarantee IU 3D-room music immediately stops when switching to Simple View!
   useEffect(() => {
     if (!readerMode) {
       setScrolledSimple(false);
       return;
     }
+    iuMusicPlayer.stop();
     const onScroll = () => setScrolledSimple(window.scrollY > 10);
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
