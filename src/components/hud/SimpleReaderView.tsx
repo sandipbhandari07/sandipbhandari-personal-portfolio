@@ -98,7 +98,7 @@ export function SimpleReaderView({
         : 'md:grid-cols-3';
 
   return (
-    <div className="simple-reader-smooth min-h-screen bg-[var(--bg)] pb-20 pt-22 text-[var(--ink)] sm:pb-24 sm:pt-26">
+    <div className="simple-reader-smooth min-h-screen bg-[var(--bg)] pb-20 pt-20 text-[var(--ink)] sm:pb-24 sm:pt-22">
       <div className="mx-auto max-w-5xl space-y-14 px-4 sm:space-y-20 sm:px-6 lg:px-8">
         {/* 00 · HERO */}
         <section className="grid items-center gap-8 md:grid-cols-12 md:gap-10">
@@ -150,7 +150,7 @@ export function SimpleReaderView({
           </div>
 
           <div className="order-1 md:order-2 md:col-span-5">
-            <div className="cinema-glass mx-auto max-w-[220px] overflow-hidden rounded-2xl sm:max-w-[290px]">
+            <div className="cinema-glass mx-auto max-w-[220px] overflow-hidden rounded-2xl sm:max-w-[290px] md:ml-auto md:mr-0">
               <img
                 src={portfolio.profile.photoUrl}
                 alt={portfolio.profile.name}
