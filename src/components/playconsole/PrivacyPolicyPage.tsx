@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowUp,
@@ -14,6 +14,7 @@ import {
   RotatingStudioStamp,
   ScrollReveal,
   ScrollWordReveal,
+  useScrollDockFlight,
 } from './EditorialScrollMotion';
 
 interface PrivacyPolicyPageProps {
@@ -111,6 +112,60 @@ export function PrivacyPolicyPage({
   const [openNums, setOpenNums] = useState<string[]>(['01']);
   const [scrollProgress, setScrollProgress] = useState(0);
   const [footerReform, setFooterReform] = useState(0);
+  const [typedLen, setTypedLen] = useState(0);
+  const [caretVisible, setCaretVisible] = useState(true);
+
+  const pageHeading = 'Privacy Policy';
+
+  // Refs for smooth scroll-driven FLIP flight ("Privacy Policy" Hero <-> Topbar)
+  const heroTitleRef = useRef<HTMLDivElement | null>(null);
+  const dockTitleRef = useRef<HTMLSpanElement | null>(null);
+  const flyerTitleRef = useRef<HTMLDivElement | null>(null);
+  const heroEyebrowRef = useRef<HTMLParagraphElement | null>(null);
+  const heroSubtitleRef = useRef<HTMLParagraphElement | null>(null);
+  const dockDividerRef = useRef<HTMLSpanElement | null>(null);
+
+  const { isDocked: headingDocked } = useScrollDockFlight({
+    items: [
+      {
+        heroRef: heroTitleRef,
+        dockRef: dockTitleRef,
+        flyerRef: flyerTitleRef,
+        arcPx: 12,
+      },
+    ],
+    flightDistance: 260,
+    damping: 3.6,
+    fadeHeroRefs: [heroEyebrowRef, heroSubtitleRef],
+    fadeDockRef: dockDividerRef,
+    resetKey: pageHeading,
+  });
+
+  // Smooth cinematic typing transition for "Privacy Policy" on load
+  useEffect(() => {
+    setTypedLen(0);
+    setCaretVisible(true);
+    let idx = 0;
+    let intervalId: number | null = null;
+    let fadeCaretId: number | null = null;
+
+    const startId = window.setTimeout(() => {
+      intervalId = window.setInterval(() => {
+        idx += 1;
+        setTypedLen(idx);
+        if (idx >= pageHeading.length) {
+          if (intervalId !== null) window.clearInterval(intervalId);
+          fadeCaretId = window.setTimeout(() => setCaretVisible(false), 1250);
+        }
+      }, 65);
+    }, 180);
+
+    return () => {
+      window.clearTimeout(startId);
+      if (intervalId !== null) window.clearInterval(intervalId);
+      if (fadeCaretId !== null) window.clearTimeout(fadeCaretId);
+    };
+  }, []);
 
   useEffect(() => {
     let raf = 0;
@@ -162,27 +217,46 @@ export function PrivacyPolicyPage({
 
       {/* Fixed Top Bar (Always visible while scrolling!) */}
       <header className="fixed inset-x-0 top-0 z-30 border-b border-[var(--border)]/60 bg-[var(--bg)]/78 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3.5 sm:px-8">
-          <div className="flex items-center gap-4">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3.5 sm:px-8">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-4">
             <button
               type="button"
               onClick={onBackToConsole}
-              className="editorial-link inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-secondary)] hover:text-[var(--ink)] cursor-pointer"
+              className="editorial-link inline-flex shrink-0 items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-secondary)] hover:text-[var(--ink)] cursor-pointer"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               <span>{devName}</span>
             </button>
-            <span className="hidden h-3.5 w-px bg-[var(--border-strong)] sm:block" />
-            <span className="hidden font-mono text-[11px] uppercase tracking-[0.18em] text-[var(--ink-muted)] sm:block">
-              Privacy Policy
-            </span>
+
+            <span
+              ref={dockDividerRef}
+              aria-hidden="true"
+              style={{ opacity: 0 }}
+              className="h-3.5 w-px shrink-0 bg-[var(--border-strong)]"
+            />
+
+            <button
+              type="button"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              aria-hidden={!headingDocked}
+              tabIndex={headingDocked ? 0 : -1}
+              className={`min-w-0 ${headingDocked ? 'cursor-pointer' : 'pointer-events-none'}`}
+            >
+              <span
+                ref={dockTitleRef}
+                style={{ opacity: 0 }}
+                className="inline-block whitespace-nowrap font-[var(--font-display)] text-[14px] font-medium leading-none tracking-[-0.02em] text-[var(--ink)] sm:text-base"
+              >
+                {pageHeading}
+              </span>
+            </button>
           </div>
 
           <button
             type="button"
             onClick={onToggleTheme}
             aria-label="Toggle theme"
-            className="console-snappy flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border)] text-[var(--ink)] hover:border-emerald-500/60 cursor-pointer"
+            className="console-snappy flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border)] text-[var(--ink)] hover:border-emerald-500/60 cursor-pointer"
           >
             {theme === 'dark' ? (
               <Sun className="h-3.5 w-3.5 text-amber-400" />
@@ -193,17 +267,67 @@ export function PrivacyPolicyPage({
         </div>
       </header>
 
+      {/* GPU-Accelerated Flying Layer: "Privacy Policy" gliding smoothly Hero <-> Topbar */}
+      <div
+        ref={flyerTitleRef}
+        aria-hidden="true"
+        style={{ visibility: 'hidden', opacity: 0, transformOrigin: '50% 50%' }}
+        className="pointer-events-none fixed left-0 top-0 z-40 whitespace-nowrap font-[var(--font-display)] text-[clamp(2.25rem,7.5vw,3.75rem)] font-light leading-[1.06] tracking-[-0.03em] text-[var(--ink)] will-change-transform"
+      >
+        {pageHeading}
+      </div>
+
       <main className="relative z-10 mx-auto max-w-4xl space-y-16 px-5 pt-24 sm:px-8 sm:pt-28">
         {/* ═══ 1. MINIMAL EDITORIAL HERO ═══ */}
-        <section className="console-reveal space-y-8">
+        <section className="space-y-8">
           <div className="space-y-4">
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.28em] text-emerald-500">
+            <p
+              ref={heroEyebrowRef}
+              className="font-mono text-[10px] font-semibold uppercase tracking-[0.28em] text-emerald-500 will-change-[opacity,transform]"
+            >
               {devName} · All Applications
             </p>
-            <h1 className="font-[var(--font-display)] text-4xl font-light tracking-[-0.03em] text-[var(--ink)] sm:text-6xl">
-              Privacy Policy
-            </h1>
-            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-[var(--ink-muted)]">
+
+            <div
+              ref={heroTitleRef}
+              className="relative inline-flex items-center"
+            >
+              {/* Invisible full-title mirror keeps exact origin rect even mid-typing */}
+              <span
+                aria-hidden="true"
+                className="invisible whitespace-nowrap font-[var(--font-display)] text-[clamp(2.25rem,7.5vw,3.75rem)] font-light leading-[1.06] tracking-[-0.03em]"
+              >
+                {pageHeading}
+              </span>
+              <h1
+                aria-label={pageHeading}
+                className="absolute inset-0 inline-flex items-center whitespace-nowrap font-[var(--font-display)] text-[clamp(2.25rem,7.5vw,3.75rem)] font-light leading-[1.06] tracking-[-0.03em] text-[var(--ink)]"
+              >
+                {pageHeading
+                  .slice(0, typedLen)
+                  .split('')
+                  .map((ch, idx) => (
+                    <span
+                      key={`pp-typed-${idx}`}
+                      className="editorial-letter"
+                      style={{ animationDuration: '280ms' }}
+                    >
+                      {ch === ' ' ? '\u00A0' : ch}
+                    </span>
+                  ))}
+                <span
+                  aria-hidden="true"
+                  className={`ml-1 inline-block h-[0.78em] w-[3px] rounded-full bg-emerald-500 shadow-[0_0_14px_rgba(16,185,129,0.75)] transition-opacity duration-500 sm:ml-1.5 ${
+                    caretVisible ? 'studio-typing-caret opacity-100' : 'opacity-0'
+                  }`}
+                />
+              </h1>
+            </div>
+
+            <p
+              ref={heroSubtitleRef}
+              className="font-mono text-[11px] uppercase tracking-[0.2em] text-[var(--ink-muted)] will-change-[opacity,transform]"
+            >
               Non-Commercial · Family-Friendly · Zero Data Harvesting
             </p>
           </div>
