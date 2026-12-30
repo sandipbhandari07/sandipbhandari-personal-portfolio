@@ -25,6 +25,7 @@ export function PrivacyPolicyPage({
 
   const devName = playConsoleProfile.developerName || 'SampadyaX';
   const contactEmail = playConsoleProfile.contactEmail || 'bhandarisandip882@gmail.com';
+  const secondaryEmail = playConsoleProfile.secondaryEmail ?? 'dipnas882@gmail.com';
   const scopeTitle = `All Applications Published by ${devName}`;
 
   return (
@@ -188,7 +189,7 @@ export function PrivacyPolicyPage({
               <div className="space-y-1 font-mono text-xs text-[var(--ink)]">
                 <p>Developer Studio: {devName} (Sandip Bhandari)</p>
                 <p>
-                  Email:{' '}
+                  Primary Email:{' '}
                   <a
                     href={`mailto:${contactEmail}`}
                     className="text-emerald-600 dark:text-emerald-400 underline"
@@ -196,6 +197,17 @@ export function PrivacyPolicyPage({
                     {contactEmail}
                   </a>
                 </p>
+                {secondaryEmail && secondaryEmail !== contactEmail && (
+                  <p>
+                    Secondary Email:{' '}
+                    <a
+                      href={`mailto:${secondaryEmail}`}
+                      className="text-emerald-600 dark:text-emerald-400 underline"
+                    >
+                      {secondaryEmail}
+                    </a>
+                  </p>
+                )}
                 {playConsoleProfile.playStoreDevUrl && (
                   <p>
                     Google Play Store:{' '}

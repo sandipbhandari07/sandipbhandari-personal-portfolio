@@ -1,4 +1,4 @@
-import { useEffect, useState, type ChangeEvent } from 'react';
+import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import {
   Award,
   Briefcase,
@@ -14,6 +14,7 @@ import {
   Plus,
   Save,
   Smartphone,
+  Sparkles,
   Trash2,
   Upload,
   User,
@@ -286,52 +287,171 @@ export function AdminPortalModal({ onClose }: AdminPortalModalProps) {
   const eduItems = draft.timeline.filter((t) => t.kind === 'Education');
   const honourItems = draft.timeline.filter((t) => t.kind === 'Certification' || t.kind === 'Achievement');
 
-  const navItems: Array<{ id: AdminTab; label: string; icon: typeof FileText; count?: number }> = [
-    { id: 'cv', label: 'CV Archive', icon: FileText, count: cvs.length },
-    { id: 'profile', label: 'Profile & Contact', icon: User },
-    { id: 'skills', label: 'Technical Skills', icon: Cpu, count: draft.skillGroups.length },
-    { id: 'play-console', label: 'Play Console', icon: Smartphone, count: playConsoleApps.length },
-    { id: 'projects', label: 'Projects', icon: FolderKanban, count: draft.projects.length },
-    { id: 'experience', label: 'Experience', icon: Briefcase, count: workItems.length },
-    { id: 'education', label: 'Education', icon: GraduationCap, count: eduItems.length },
-    { id: 'honours', label: 'Honours & Certs', icon: Award, count: honourItems.length },
+  const hasUnsavedChanges = useMemo(
+    () => JSON.stringify(draft) !== JSON.stringify(data),
+    [draft, data],
+  );
+
+  const navSections: Array<{
+    groupLabel: string;
+    items: Array<{
+      id: AdminTab;
+      label: string;
+      desc: string;
+      icon: typeof FileText;
+      count?: number;
+      accent?: 'teal' | 'rose';
+    }>;
+  }> = [
+    {
+      groupLabel: '01 · Portfolio Core',
+      items: [
+        {
+          id: 'profile',
+          label: 'Profile & Contact',
+          desc: 'Photo, bio, location, links & contact info',
+          icon: User,
+        },
+        {
+          id: 'cv',
+          label: 'CV Archive',
+          desc: 'Upload multiple CVs & set active download',
+          icon: FileText,
+          count: cvs.length,
+        },
+        {
+          id: 'skills',
+          label: 'Technical Skills',
+          desc: 'Categories, subtitles, icons & skill titles',
+          icon: Cpu,
+          count: draft.skillGroups.length,
+        },
+      ],
+    },
+    {
+      groupLabel: '02 · Work & Journey',
+      items: [
+        {
+          id: 'projects',
+          label: 'Projects',
+          desc: '3D cabinet files & Simple View project cards',
+          icon: FolderKanban,
+          count: draft.projects.length,
+        },
+        {
+          id: 'experience',
+          label: 'Experience',
+          desc: 'Work history & internship timeline',
+          icon: Briefcase,
+          count: workItems.length,
+        },
+        {
+          id: 'education',
+          label: 'Education',
+          desc: 'Academic milestones & degrees',
+          icon: GraduationCap,
+          count: eduItems.length,
+        },
+        {
+          id: 'honours',
+          label: 'Honours & Certs',
+          desc: 'Certifications, awards & recognitions',
+          icon: Award,
+          count: honourItems.length,
+        },
+      ],
+    },
+    {
+      groupLabel: '03 · Play Console',
+      items: [
+        {
+          id: 'play-console',
+          label: 'SampadyaX Console',
+          desc: 'Studio emails, developers team & apps',
+          icon: Smartphone,
+          count: playConsoleApps.length,
+          accent: 'rose',
+        },
+      ],
+    },
   ];
 
+  const activeNavMeta = useMemo(() => {
+    for (const sec of navSections) {
+      const found = sec.items.find((i) => i.id === tab);
+      if (found) return { groupLabel: sec.groupLabel, ...found };
+    }
+    return {
+      groupLabel: '01 · Portfolio Core',
+      id: 'cv' as AdminTab,
+      label: 'CV Archive',
+      desc: '',
+      icon: FileText,
+    };
+  }, [tab, navSections]);
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-2 backdrop-blur-xl sm:p-5">
-      <div className="flex h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-3xl border border-white/15 bg-slate-900/95 text-slate-100 shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/82 p-2 backdrop-blur-2xl sm:p-5 animate-[fadeIn_200ms_ease-out]">
+      <div className="admin-modal-enter relative flex h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-3xl border border-white/15 bg-slate-900/95 text-slate-100 shadow-[0_32px_100px_rgba(0,0,0,0.75)]">
+        {/* Subtle Ambient Studio Glow Orbs */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-teal-500/12 blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-24 -right-24 h-72 w-72 rounded-full bg-rose-500/12 blur-3xl"
+        />
+
         {/* Top Admin Command Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-slate-950/70 px-4 py-3.5 sm:px-6">
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-slate-950/80 px-4 py-3.5 backdrop-blur-xl sm:px-6">
           <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-500/20 font-mono text-xs font-bold text-teal-300 ring-1 ring-teal-400/40">
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-400/25 to-cyan-500/20 font-mono text-xs font-extrabold text-teal-200 ring-1 ring-teal-400/40 shadow-inner">
               SB
             </span>
             <div>
-              <div className="flex items-center gap-2">
-                <h2 className="font-[var(--font-display)] text-sm font-bold text-white sm:text-base">
-                  Portfolio Admin Portal
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-[var(--font-display)] text-sm font-extrabold tracking-tight text-white sm:text-base">
+                  Studio Admin Command Center
                 </h2>
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-300 ring-1 ring-emerald-500/30">
                   <Cloud className="h-3 w-3" />
                   {syncSource === 'firebase' ? 'Spark Live' : 'Ready to Sync'}
                 </span>
+                {hasUnsavedChanges && tab !== 'play-console' && tab !== 'cv' && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-2.5 py-0.5 font-mono text-[10px] font-bold text-amber-300 ring-1 ring-amber-400/35">
+                    <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
+                    Unsaved Edits
+                  </span>
+                )}
               </div>
               <p className="text-[11px] text-slate-400">
-                Signed in as {user?.email} · Changes sync to both 3D View &amp; Simple View
+                {user?.email} · Changes publish live to 3D Studio, Simple View &amp; Play Console
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleSaveDraft}
-              disabled={saving}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-teal-400 to-cyan-400 px-3.5 text-xs font-bold text-slate-950 shadow-md transition-opacity hover:opacity-95 disabled:opacity-60 cursor-pointer"
-            >
-              <Save className="h-3.5 w-3.5" />
-              <span>{saving ? 'Saving...' : 'Save Changes'}</span>
-            </button>
+            {tab === 'play-console' ? (
+              <span className="hidden items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 font-mono text-[10px] font-semibold text-rose-200 sm:inline-flex">
+                <Sparkles className="h-3 w-3 text-rose-400" />
+                <span>Console saves inside each tab</span>
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={handleSaveDraft}
+                disabled={saving}
+                className={`console-snappy inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-xs font-extrabold shadow-md disabled:opacity-60 cursor-pointer ${
+                  hasUnsavedChanges
+                    ? 'bg-gradient-to-r from-teal-400 via-cyan-400 to-emerald-400 text-slate-950 shadow-teal-400/30 hover:-translate-y-0.5'
+                    : 'bg-white/10 text-white hover:bg-white/15'
+                }`}
+              >
+                <Save className="h-3.5 w-3.5" />
+                <span>{saving ? 'Saving...' : 'Save Changes'}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={async () => {
@@ -339,7 +459,7 @@ export function AdminPortalModal({ onClose }: AdminPortalModalProps) {
                 onClose();
               }}
               title="Sign out of Admin Portal"
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 text-xs font-medium text-slate-300 hover:border-rose-400/50 hover:text-rose-200 cursor-pointer"
+              className="console-snappy inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 text-xs font-medium text-slate-300 hover:border-rose-400/50 hover:text-rose-200 cursor-pointer"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Sign Out</span>
@@ -348,7 +468,7 @@ export function AdminPortalModal({ onClose }: AdminPortalModalProps) {
               type="button"
               onClick={onClose}
               aria-label="Close Admin Portal"
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:border-teal-400/50 hover:text-white cursor-pointer"
+              className="console-snappy flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:border-teal-400/50 hover:text-white cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
@@ -358,7 +478,7 @@ export function AdminPortalModal({ onClose }: AdminPortalModalProps) {
         {/* Toast Notification */}
         {toast && (
           <div
-            className={`flex items-center gap-2 border-b px-6 py-2.5 text-xs font-semibold ${
+            className={`relative z-10 flex items-center gap-2 border-b px-6 py-2.5 text-xs font-semibold animate-[fadeIn_180ms_ease-out] ${
               toast.kind === 'ok'
                 ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-200'
                 : 'border-rose-500/30 bg-rose-500/15 text-rose-200'
@@ -369,40 +489,80 @@ export function AdminPortalModal({ onClose }: AdminPortalModalProps) {
           </div>
         )}
 
-        {/* Body: Sidebar Tabs + Scrollable Editor */}
-        <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-          {/* Tab Sidebar */}
-          <nav className="flex shrink-0 gap-1 overflow-x-auto border-b border-white/10 bg-slate-950/40 p-2 md:w-56 md:flex-col md:border-b-0 md:border-r md:p-3">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const active = tab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setTab(item.id)}
-                  className={`flex shrink-0 items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-teal-500/20 text-teal-200 ring-1 ring-teal-400/40'
-                      : 'text-slate-400 hover:bg-white/5 hover:text-slate-200'
-                  }`}
-                >
-                  <span className="flex items-center gap-2">
-                    <Icon className="h-4 w-4" />
-                    <span>{item.label}</span>
-                  </span>
-                  {item.count !== undefined && (
-                    <span className="rounded-md bg-white/10 px-1.5 py-0.5 font-mono text-[10px]">
-                      {item.count}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+        {/* Body: Grouped Distraction-Free Sidebar + Focused Animated Workspace */}
+        <div className="relative z-10 flex min-h-0 flex-1 flex-col md:flex-row">
+          {/* Grouped Section Sidebar */}
+          <nav className="cinema-scroll flex shrink-0 gap-2 overflow-x-auto border-b border-white/10 bg-slate-950/55 p-2.5 md:w-64 md:flex-col md:gap-4 md:overflow-y-auto md:border-b-0 md:border-r md:p-4">
+            {navSections.map((sec) => (
+              <div key={sec.groupLabel} className="flex shrink-0 items-center gap-1.5 md:flex-col md:items-stretch md:gap-1">
+                <p className="hidden px-2.5 pb-1 font-mono text-[10px] font-bold uppercase tracking-widest text-slate-500 md:block">
+                  {sec.groupLabel}
+                </p>
+                {sec.items.map((item) => {
+                  const Icon = item.icon;
+                  const active = tab === item.id;
+                  const isRose = item.accent === 'rose';
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setTab(item.id)}
+                      className={`console-snappy flex shrink-0 items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold cursor-pointer ${
+                        active
+                          ? isRose
+                            ? 'bg-gradient-to-r from-rose-500/25 to-red-500/15 text-rose-100 ring-1 ring-rose-400/45 shadow-md shadow-rose-500/10'
+                            : 'bg-gradient-to-r from-teal-500/22 to-cyan-500/12 text-teal-100 ring-1 ring-teal-400/45 shadow-md shadow-teal-500/10'
+                          : 'text-slate-400 hover:bg-white/6 hover:text-slate-100'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Icon
+                          className={`h-4 w-4 ${
+                            active
+                              ? isRose
+                                ? 'text-rose-300'
+                                : 'text-teal-300'
+                              : 'text-slate-500'
+                          }`}
+                        />
+                        <span>{item.label}</span>
+                      </span>
+                      {item.count !== undefined && (
+                        <span
+                          className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] ${
+                            active
+                              ? isRose
+                                ? 'bg-rose-400/25 text-rose-100'
+                                : 'bg-teal-400/25 text-teal-100'
+                              : 'bg-white/8 text-slate-400'
+                          }`}
+                        >
+                          {item.count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
           </nav>
 
-          {/* Main Tab Content */}
+          {/* Main Focused Workspace */}
           <div className="cinema-scroll min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+            {/* Focused Section Context Strip */}
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-slate-950/45 px-4 py-3">
+              <div>
+                <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-teal-300/90">
+                  {activeNavMeta.groupLabel}
+                </p>
+                <p className="mt-0.5 text-xs text-slate-300">
+                  <strong className="text-white">{activeNavMeta.label}</strong>
+                  {activeNavMeta.desc ? ` — ${activeNavMeta.desc}` : ''}
+                </p>
+              </div>
+            </div>
+
+            <div key={tab} className="admin-panel-enter">
             {/* 1. CV ARCHIVE & ACTIVE STATUS MANAGER */}
             {tab === 'cv' && (
               <div className="space-y-6">
@@ -1420,6 +1580,7 @@ export function AdminPortalModal({ onClose }: AdminPortalModalProps) {
                 onToast={showToast}
               />
             )}
+            </div>
           </div>
         </div>
       </div>

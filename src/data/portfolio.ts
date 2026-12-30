@@ -60,6 +60,16 @@ export interface LiveAppItem {
 
 export type PlayAppPhase = 'live' | 'testing' | 'production';
 
+export interface ConsoleDeveloper {
+  id: string;
+  name: string;
+  role: string;
+  shortInfo: string;
+  photoUrl: string;
+  websiteUrl: string;
+  isOwner?: boolean;
+}
+
 export interface PlayConsoleProfile {
   developerName: string;
   developerId: string;
@@ -69,7 +79,9 @@ export interface PlayConsoleProfile {
   logoUrl: string;
   bannerUrl: string;
   contactEmail: string;
+  secondaryEmail?: string;
   websiteUrl: string;
+  developers?: ConsoleDeveloper[];
   updatedAt?: string;
 }
 
@@ -87,6 +99,7 @@ export interface PlayConsoleApp {
   platform: string;
   version: string;
   packageName: string;
+  developedBy?: string;
   contentRating: string;
   priceLabel: string;
   features: string[];
@@ -110,7 +123,30 @@ export const DEFAULT_PLAY_CONSOLE_PROFILE: PlayConsoleProfile = {
   logoUrl: './images/sampadyax-logo.jpg',
   bannerUrl: './images/sampadyax-banner.jpg',
   contactEmail: 'bhandarisandip882@gmail.com',
+  secondaryEmail: 'dipnas882@gmail.com',
   websiteUrl: 'https://sandipbhandari07.com.np/',
+  developers: [
+    {
+      id: 'sandip-bhandari',
+      name: 'Sandip Bhandari',
+      role: 'Founder & Developer',
+      shortInfo:
+        'Main owner and lead developer of SampadyaX. Android, Flutter & REST API engineer building offline-first, family-friendly problem-solving apps.',
+      photoUrl: './assets/sandip-bhandari.jpg',
+      websiteUrl: 'https://sandipbhandari07.com.np/',
+      isOwner: true,
+    },
+    {
+      id: 'noyal-nakarmi',
+      name: 'Noyal Nakarmi',
+      role: 'Contributor & Developer',
+      shortInfo:
+        'Front-end web developer and studio contributor collaborating on SampadyaX user interfaces, web experiences, and app ecosystem polish.',
+      photoUrl: '',
+      websiteUrl: 'https://noyalnakarmi.com.np/',
+      isOwner: false,
+    },
+  ],
 };
 
 export const DEFAULT_PLAY_CONSOLE_APPS: PlayConsoleApp[] = [
@@ -162,6 +198,7 @@ Practice across 15 quiz categories, 5 exam modes, 105+ interactive questions, an
     platform: 'Android',
     version: '1.0.0',
     packageName: 'com.baristaacademy.barista_academy',
+    developedBy: 'Sandip Bhandari',
     contentRating: 'Everyone · Family Friendly',
     priceLabel: 'Free · Non-Commercial',
     features: [

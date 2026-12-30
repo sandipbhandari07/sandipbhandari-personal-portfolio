@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { ContactShadows, OrbitControls, Sparkles, useGLTF } from '@react-three/drei';
@@ -7,6 +7,7 @@ import { CINEMA_REELS, SCENE_CONFIG, type ThemeMode } from '@/config/scene';
 import { type ProjectItem, type TheaterZoneId } from '@/data/portfolio';
 import { usePortfolio } from '@/context/PortfolioContext';
 import { CinemaScreen } from './CinemaScreen';
+import { isMobilePhone } from '@/utils/mobilePerf';
 import { TheaterArchitecture } from './TheaterArchitecture';
 import { SKILL_LOGO_META, type LibraryItemId, type SkillLogoId } from './dioramaTextures';
 
@@ -58,6 +59,16 @@ const FOCUS_VIEWS: Record<
   },
 };
 
+const PHONE_FOCUS_VIEW: {
+  desktopPos: [number, number, number];
+  mobilePos: [number, number, number];
+  target: [number, number, number];
+} = {
+  desktopPos: [1.42, 2.86, 2.66],
+  mobilePos: [1.24, 2.84, 2.49],
+  target: [-1.18, 2.46, 0.44],
+};
+
 interface RoomHotspotDef {
   zone: TheaterZoneId;
   label: string;
@@ -93,7 +104,7 @@ function CustomBlenderTheaterModel() {
  * background, fog, golden sunlight, cool moonlight, interior ambient lights,
  * and exposure in sync with the slow parting/closing curtains and dimming desk lamp!
  */
-function DayNightAtmosphere({ isLight }: { isLight: boolean }) {
+function DayNightAtmosphere({ isLight, isMobile }: { isLight: boolean; isMobile: boolean }) {
   const { scene, gl } = useThree();
   const initLight = useRef(isLight).current;
   const mixRef = useRef(initLight ? 1 : 0);
@@ -185,8 +196,8 @@ function DayNightAtmosphere({ isLight }: { isLight: boolean }) {
         intensity={initLight ? 1.55 : 0.95}
         color={initLight ? '#ffe5be' : '#93c5fd'}
         castShadow
-        shadow-mapSize-width={2048}
-        shadow-mapSize-height={2048}
+        shadow-mapSize-width={isMobile ? 512 : 2048}
+        shadow-mapSize-height={isMobile ? 512 : 2048}
         shadow-camera-near={1}
         shadow-camera-far={30}
         shadow-camera-left={-7}
@@ -282,10 +293,12 @@ function HotspotProjector({
 
 function IsometricCameraDirector({
   focusedZone,
+  liveAppsPhoneOpen,
   resetNonce,
   controlsRef,
 }: {
   focusedZone: TheaterZoneId | null;
+  liveAppsPhoneOpen: boolean;
   resetNonce: number;
   controlsRef: React.MutableRefObject<ComponentRef<typeof OrbitControls> | null>;
 }) {
@@ -312,19 +325,24 @@ function IsometricCameraDirector({
       const view = FOCUS_VIEWS[focusedZone];
       goalPos.current.set(...view.pos);
       goalTarget.current.set(...view.target);
+    } else if (liveAppsPhoneOpen) {
+      goalPos.current.set(
+        ...(isPortraitMobile ? PHONE_FOCUS_VIEW.mobilePos : PHONE_FOCUS_VIEW.desktopPos),
+      );
+      goalTarget.current.set(...PHONE_FOCUS_VIEW.target);
     } else {
       goalPos.current.set(...(isPortraitMobile ? ISO_CAM_MOBILE : ISO_CAM_DESKTOP));
       goalTarget.current.set(...ISO_TARGET);
     }
     scrollBackCount.current = 0;
     isTransitioning.current = true;
-  }, [focusedZone, resetNonce, isPortraitMobile]);
+  }, [focusedZone, liveAppsPhoneOpen, resetNonce, isPortraitMobile]);
 
   // 2 consecutive scroll-back (zoom-out) wheel actions smoothly return the camera to the default room view!
   useEffect(() => {
     const dom = gl.domElement;
     const onWheel = (e: WheelEvent) => {
-      if (focusedZone) return;
+      if (focusedZone || liveAppsPhoneOpen) return;
       if (e.deltaY < -2) {
         // Scrolling IN resets the scroll-back counter
         scrollBackCount.current = 0;
@@ -365,7 +383,7 @@ function IsometricCameraDirector({
 
     dom.addEventListener('wheel', onWheel, { capture: true, passive: false });
     return () => dom.removeEventListener('wheel', onWheel, { capture: true });
-  }, [gl, camera, controlsRef, focusedZone, isPortraitMobile]);
+  }, [gl, camera, controlsRef, focusedZone, liveAppsPhoneOpen, isPortraitMobile]);
 
   useFrame((_state, delta) => {
     if (!isTransitioning.current || !controlsRef.current) return;
@@ -446,6 +464,7 @@ export function CinemaScene({
 }: CinemaSceneProps) {
   const { data: portfolio, playConsoleProfile, playConsoleApps, downloadActiveCv } = usePortfolio();
   const isLight = theme === 'light';
+  const isMobile = useMemo(() => isMobilePhone(), []);
 
   const [hoveredZone, setHoveredZone] = useState<TheaterZoneId | null>(null);
   const pinRefs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -528,10 +547,20 @@ export function CinemaScene({
   return (
     <div className="fixed inset-0 h-full w-full">
       <Canvas
-        shadows
-        dpr={[1, 2]}
-        camera={{ fov: 32, near: 0.1, far: 80, position: ISO_CAM_DESKTOP }}
-        gl={{ antialias: true, powerPreference: 'high-performance' }}
+        shadows={isMobile ? 'basic' : true}
+        dpr={isMobile ? [1, 1.15] : [1, 2]}
+        camera={{
+          fov: isMobile ? 40 : 32,
+          near: 0.1,
+          far: 80,
+          position: isMobile ? ISO_CAM_MOBILE : ISO_CAM_DESKTOP,
+        }}
+        gl={{
+          antialias: !isMobile,
+          powerPreference: isMobile ? 'default' : 'high-performance',
+          stencil: false,
+          depth: true,
+        }}
         onPointerMissed={() => {
           if (focusedZone) {
             onSelectObject(null);
@@ -542,7 +571,7 @@ export function CinemaScene({
           }
         }}
       >
-        <DayNightAtmosphere isLight={isLight} />
+        <DayNightAtmosphere isLight={isLight} isMobile={isMobile} />
 
         <Suspense fallback={null}>
           <group position={[0, -0.04, 0]}>
@@ -603,19 +632,23 @@ export function CinemaScene({
               onSelectDesktopFolder={setOpenDesktopFolder}
             />
 
-            <ContactShadows
-              position={[0, -0.53, 0]}
-              opacity={isLight ? 0.42 : 0.62}
-              scale={14}
-              blur={2.1}
-              far={5}
-              color={isLight ? '#3d2412' : '#020408'}
-            />
+            {!isMobile && (
+              <ContactShadows
+                frames={1}
+                resolution={256}
+                position={[0, -0.53, 0]}
+                opacity={isLight ? 0.42 : 0.62}
+                scale={14}
+                blur={2.1}
+                far={5}
+                color={isLight ? '#3d2412' : '#020408'}
+              />
+            )}
           </group>
 
           {!isLight && (
             <Sparkles
-              count={32}
+              count={isMobile ? 10 : 32}
               scale={[5.4, 3.4, 5.4]}
               position={[0, 2.0, 0]}
               size={1.2}
@@ -634,6 +667,7 @@ export function CinemaScene({
         />
         <IsometricCameraDirector
           focusedZone={focusedZone}
+          liveAppsPhoneOpen={liveAppsPhoneOpen}
           resetNonce={resetNonce}
           controlsRef={controlsRef}
         />

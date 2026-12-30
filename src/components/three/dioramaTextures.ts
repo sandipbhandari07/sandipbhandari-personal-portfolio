@@ -7,6 +7,11 @@ import {
   type PortfolioData,
   type ProjectItem,
 } from '@/data/portfolio';
+import {
+  configureAsyncTexture,
+  finalizeCanvasTexture,
+  isMobilePhone,
+} from '@/utils/mobilePerf';
 
 export type LibraryItemId = string;
 
@@ -126,13 +131,11 @@ export function createWoodFloorTexture(isLight: boolean): THREE.CanvasTexture {
     }
   }
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(2, 2);
-  tex.anisotropy = 4;
-  return tex;
+  return finalizeCanvasTexture(canvas, {
+    anisotropy: 4,
+    repeat: [2, 2],
+    mobileScale: 0.5,
+  });
 }
 
 export function createRugTexture(isLight: boolean): THREE.CanvasTexture {
@@ -148,13 +151,11 @@ export function createRugTexture(isLight: boolean): THREE.CanvasTexture {
     for (let y = 0; y < 256; y += 6) ctx.fillRect(0, y, 256, 2);
     for (let x = 0; x < 256; x += 8) ctx.fillRect(x, 0, 2, 256);
   }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(3, 3);
-  tex.anisotropy = 4;
-  return tex;
+  return finalizeCanvasTexture(canvas, {
+    anisotropy: 4,
+    repeat: [3, 3],
+    mobileScale: 0.5,
+  });
 }
 
 /**
@@ -671,10 +672,7 @@ export function createSkillLogoTexture(brand: SkillLogoId): THREE.CanvasTexture 
     ctx.fillText(meta.name, 160, 274);
     ctx.textAlign = 'left';
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  return tex;
+  return finalizeCanvasTexture(c, { anisotropy: 8 });
 }
 
 /**
@@ -865,10 +863,7 @@ export function createSkillMatrixTexture(
       );
     }
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  return tex;
+  return finalizeCanvasTexture(c, { anisotropy: 8 });
 }
 
 export function createCodeScreenTexture(
@@ -928,10 +923,7 @@ export function createCodeScreenTexture(
     ctx.font = 'bold 21px monospace';
     ctx.fillText('$ flutter run · REST API 200 OK', 36, 452);
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  return tex;
+  return finalizeCanvasTexture(c, { anisotropy: 8 });
 }
 
 /** 3D Desk Smartphone Screen — Fancy SampadyaX Google Play Console Developer Profile + Released Apps! */
@@ -939,12 +931,11 @@ export function createMobileAppTexture(
   profile: PlayConsoleProfile = DEFAULT_PLAY_CONSOLE_PROFILE,
   apps: PlayConsoleApp[] = [],
 ): THREE.CanvasTexture {
+  const s = isMobilePhone() ? 0.65 : 1;
   const c = document.createElement('canvas');
-  c.width = 480;
-  c.height = 840;
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
+  c.width = Math.round(480 * s);
+  c.height = Math.round(840 * s);
+  const tex = configureAsyncTexture(c, 8);
 
   let bannerImg: HTMLImageElement | null = null;
   let logoImg: HTMLImageElement | null = null;
@@ -953,6 +944,7 @@ export function createMobileAppTexture(
   const renderPhone = () => {
     const ctx = c.getContext('2d');
     if (!ctx) return;
+    ctx.setTransform(s, 0, 0, s, 0, 0);
 
     // Deep obsidian futuristic mobile UI backdrop
     const bgGrad = ctx.createLinearGradient(0, 0, 0, 840);
@@ -1061,11 +1053,11 @@ export function createMobileAppTexture(
     });
     ctx.textAlign = 'left';
 
-    // 4. RELEASED / LIVE APPS SHOWCASE LIST BELOW PROFILE
+    // 4. RELEASED APPS SHOWCASE LIST BELOW PROFILE
     ctx.fillStyle = '#94a3b8';
     ctx.font = 'bold 17px monospace';
     ctx.fillText(
-      liveApps.length > 0 ? 'RELEASED / LIVE APPS' : 'PLAY CONSOLE PIPELINE',
+      liveApps.length > 0 ? 'RELEASED APPS' : 'PLAY CONSOLE PIPELINE',
       24,
       388,
     );
@@ -1253,10 +1245,7 @@ export function createAdminVaultScreenTexture(): THREE.CanvasTexture {
     }
     ctx.textAlign = 'left';
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  return tex;
+  return finalizeCanvasTexture(c, { anisotropy: 8 });
 }
 
 /** 3D Project Dossier Card Texture */
@@ -1326,10 +1315,7 @@ export function createProjectCardTexture(
     ctx.font = 'bold 17px monospace';
     ctx.fillText('CLICK ANOTHER COLORED FOLDER IN THE DRAWER TO SWITCH PROJECT', 40, 502);
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  return tex;
+  return finalizeCanvasTexture(c, { anisotropy: 8 });
 }
 
 /**
@@ -1504,10 +1490,7 @@ export function createJournalPageTexture(
       ctx.textAlign = 'left';
     }
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  return tex;
+  return finalizeCanvasTexture(c, { anisotropy: 8 });
 }
 
 /**
@@ -1632,10 +1615,7 @@ export function createLibraryBookPageTexture(
       }
     }
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  return tex;
+  return finalizeCanvasTexture(c, { anisotropy: 8 });
 }
 
 export function createBookSpineTexture(
@@ -1668,10 +1648,7 @@ export function createBookSpineTexture(
     ctx.fillText(subtitle, 0, 28);
     ctx.restore();
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  return tex;
+  return finalizeCanvasTexture(c, { anisotropy: 8 });
 }
 
 export function createShelfSignTexture(label: string, accent: string): THREE.CanvasTexture {
@@ -1693,10 +1670,7 @@ export function createShelfSignTexture(label: string, accent: string): THREE.Can
     ctx.fillText(label, 320, 66);
     ctx.textAlign = 'left';
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  return tex;
+  return finalizeCanvasTexture(c, { anisotropy: 8 });
 }
 
 /** Small, subtle transparent text label painted directly onto the wooden shelf edge (NO background box!) */
@@ -1718,10 +1692,7 @@ export function createShelfLabelTexture(label: string): THREE.CanvasTexture {
     ctx.fillText(label, 384, 34);
     ctx.textAlign = 'left';
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  return tex;
+  return finalizeCanvasTexture(c, { anisotropy: 8 });
 }
 
 /** Single-Item 3D Detail Plaque for Non-Book Library Items (BCA Diploma, Trophy, Medal, Scroll) */
@@ -1878,10 +1849,7 @@ export function createLibraryItemCardTexture(
     ctx.font = 'bold 20px monospace';
     ctx.fillText('CLICK ANOTHER BOOK, DIPLOMA, TROPHY, MEDAL OR SCROLL ON THE SHELVES', 52, 608);
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  return tex;
+  return finalizeCanvasTexture(c, { anisotropy: 8 });
 }
 
 export function createResumeTexture(portfolio: PortfolioData = PORTFOLIO): THREE.CanvasTexture {
@@ -1963,10 +1931,7 @@ export function createResumeTexture(portfolio: PortfolioData = PORTFOLIO): THREE
     ctx.fillText(portfolio.profile.cvFilename, 480, 1180);
     ctx.textAlign = 'left';
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  return tex;
+  return finalizeCanvasTexture(c, { anisotropy: 8 });
 }
 
 export function createContactLetterTexture(
@@ -2012,10 +1977,7 @@ export function createContactLetterTexture(
     );
     ctx.textAlign = 'left';
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  return tex;
+  return finalizeCanvasTexture(c, { anisotropy: 8 });
 }
 
 export function createHimalayaArtTexture(): THREE.CanvasTexture {
@@ -2031,10 +1993,7 @@ export function createHimalayaArtTexture(): THREE.CanvasTexture {
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, 320, 240);
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  return tex;
+  return finalizeCanvasTexture(c, { anisotropy: 4 });
 }
 
 /** CR7 #7 Iconic Real Madrid White & Gold Collectible Jersey Texture */
@@ -2066,10 +2025,7 @@ export function createCR7JerseyTexture(): THREE.CanvasTexture {
     ctx.strokeText('7', 128, 188);
     ctx.textAlign = 'left';
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  return tex;
+  return finalizeCanvasTexture(c, { anisotropy: 4 });
 }
 
 /** Framed Collector's Real Madrid #7 Jersey Shadowbox Texture (Mounted Right of Window!) */
@@ -2216,10 +2172,7 @@ export function createRealMadridFrameTexture(): THREE.CanvasTexture {
     ctx.fillText('HALA MADRID  ·  CR7 #7', 384, 872);
     ctx.textAlign = 'left';
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  return tex;
+  return finalizeCanvasTexture(c, { anisotropy: 8 });
 }
 
 /** Authentic High-DPI Sculpted Dota 2 Crimson Emblem Texture */
@@ -2282,10 +2235,7 @@ export function createDota2EmblemTexture(): THREE.CanvasTexture {
     ctx.lineTo(414, 366);
     ctx.stroke();
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  return tex;
+  return finalizeCanvasTexture(c, { anisotropy: 8 });
 }
 
 /** Explosive Stadium-Gold "SIUUUUU!!" Transparent Floating 3D Text Texture for CR7 Landing */
@@ -2345,10 +2295,7 @@ export function createSiuuuTextTexture(): THREE.CanvasTexture {
     ctx.strokeText('SIUUUUU!!', 320, 122);
     ctx.textAlign = 'left';
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  return tex;
+  return finalizeCanvasTexture(c, { anisotropy: 8 });
 }
 
 /** IU — Spotify "Now Playing" Wall Plaque Texture (Lilac / Palette Theme) */
@@ -2454,10 +2401,7 @@ export function createSpotifyIUTexture(isPlaying: boolean): THREE.CanvasTexture 
       ctx.fill();
     }
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  return tex;
+  return finalizeCanvasTexture(c, { anisotropy: 8 });
 }
 
 /** Iridescent Lilac Music CD Disc Texture */
@@ -2493,10 +2437,7 @@ export function createVinylCDTexture(): THREE.CanvasTexture {
     ctx.fillText('IU', 128, 137);
     ctx.textAlign = 'left';
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  return tex;
+  return finalizeCanvasTexture(c, { anisotropy: 4 });
 }
 
 /** Classic Black & White Football (Soccer Ball) Texture */
@@ -2537,10 +2478,7 @@ export function createFootballTexture(): THREE.CanvasTexture {
       }
     }
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  return tex;
+  return finalizeCanvasTexture(c, { anisotropy: 4 });
 }
 
 /** Classic Orange Pebbled Basketball Texture with Black Rib Seams */
@@ -2587,10 +2525,7 @@ export function createBasketballTexture(): THREE.CanvasTexture {
     ctx.arc(512, 128, 86, Math.PI / 2, (Math.PI * 3) / 2);
     ctx.stroke();
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  return tex;
+  return finalizeCanvasTexture(c, { anisotropy: 4 });
 }
 
 /** Dota 2 Holographic Gamer Card — Archon Rank · Spectre 80% WR · Offlaner & Safelaner */
@@ -2708,10 +2643,7 @@ export function createDota2StatsTexture(): THREE.CanvasTexture {
     ctx.font = 'bold 20px monospace';
     ctx.fillText('CLICK THE DOTA 2 SHRINE AGAIN TO TOGGLE HAUNT HOLOGRAM', 48, 594);
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  return tex;
+  return finalizeCanvasTexture(c, { anisotropy: 8 });
 }
 
 /** Framed Certificate of Excellence Texture for the Experience Shelf Top */
@@ -2820,10 +2752,7 @@ export function createTopCertificateTexture(): THREE.CanvasTexture {
 
     ctx.textAlign = 'left';
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  return tex;
+  return finalizeCanvasTexture(c, { anisotropy: 8 });
 }
 
 /** Cozy Soft Translucent "Z" Sprite Texture for Dark-Mode Sleeping Pets */
@@ -2842,7 +2771,5 @@ export function createSleepZTexture(): THREE.CanvasTexture {
     ctx.fillStyle = '#fef3c7';
     ctx.fillText('Z', 64, 66);
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+  return finalizeCanvasTexture(c, { anisotropy: 1 });
 }

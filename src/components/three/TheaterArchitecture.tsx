@@ -35,6 +35,7 @@ import { PersonalBelongings } from './PersonalBelongings';
 import { ChairCat, SofaDog } from './RoomPets';
 import { AthleteShelfShowcase } from './AthleteShelfShowcase';
 import { GamingCpuTower } from './GamingCpuTower';
+import { configureAsyncTexture, isMobilePhone } from '@/utils/mobilePerf';
 
 interface TheaterArchitectureProps {
   portfolio: PortfolioData;
@@ -127,10 +128,17 @@ export function TheaterArchitecture({
   onNotifyHobby,
 }: TheaterArchitectureProps) {
   const isLight = theme === 'light';
+  const isMobile = useMemo(() => isMobilePhone(), []);
   const reel = CINEMA_REELS.find((r) => r.id === activeZone) || CINEMA_REELS[0];
   const accent = isLight ? reel.accentLight : reel.accentDark;
 
   const [emailCopied, setEmailCopied] = useState(false);
+  // On mobile phones, lazily allocate large hidden popup textures ONLY when their zone is opened!
+  const [openedZones, setOpenedZones] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    if (!focusedZone) return;
+    setOpenedZones((prev) => (prev[focusedZone] ? prev : { ...prev, [focusedZone]: true }));
+  }, [focusedZone]);
 
   // Dynamically build Work Books, Education & Honours/Certificates from live Firestore portfolio.timeline!
   // Medium-compact auto-scaling ensures future Admin Panel additions fit cleanly on every shelf!
@@ -402,19 +410,21 @@ export function TheaterArchitecture({
 
   // Hanging Wall Photo Frame — displays Sandip's real mountain portrait photo!
   const wallPortraitTex = useMemo(() => {
+    const s = isMobile ? 0.55 : 1;
+    const W = 768;
+    const H = 616;
     const c = document.createElement('canvas');
-    c.width = 768;
-    c.height = 616;
+    c.width = Math.round(W * s);
+    c.height = Math.round(H * s);
     const ctx = c.getContext('2d');
     if (ctx) {
+      ctx.setTransform(s, 0, 0, s, 0, 0);
       ctx.fillStyle = '#f8f5ef';
-      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.fillRect(0, 0, W, H);
       ctx.fillStyle = '#1e293b';
-      ctx.fillRect(28, 28, c.width - 56, c.height - 56);
+      ctx.fillRect(28, 28, W - 56, H - 56);
     }
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 8;
+    const tex = configureAsyncTexture(c, 8);
 
     const img = new Image();
     img.crossOrigin = 'anonymous';
@@ -422,11 +432,12 @@ export function TheaterArchitecture({
     img.onload = () => {
       const context = c.getContext('2d');
       if (!context || img.naturalWidth === 0) return;
+      context.setTransform(s, 0, 0, s, 0, 0);
       context.fillStyle = '#fbf8f2';
-      context.fillRect(0, 0, c.width, c.height);
+      context.fillRect(0, 0, W, H);
       const pad = 26;
-      const bw = c.width - pad * 2;
-      const bh = c.height - pad * 2;
+      const bw = W - pad * 2;
+      const bh = H - pad * 2;
 
       const imgRatio = img.naturalWidth / img.naturalHeight;
       const boxRatio = bw / bh;
@@ -449,7 +460,7 @@ export function TheaterArchitecture({
       tex.needsUpdate = true;
     };
     return tex;
-  }, [portfolio.profile.photoUrl]);
+  }, [portfolio.profile.photoUrl, isMobile]);
 
   const resumeTex = useMemo(() => createResumeTexture(portfolio), [portfolio]);
   const codeTex = useMemo(
@@ -463,13 +474,15 @@ export function TheaterArchitecture({
   const adminVaultTex = useMemo(() => createAdminVaultScreenTexture(), []);
   const projectCardTex = useMemo(
     () =>
-      createProjectCardTexture(
-        activeProject,
-        activeProjectIndex,
-        portfolio.projects.length,
-        isLight,
-      ),
-    [activeProject, activeProjectIndex, portfolio.projects.length, isLight],
+      !isMobile || focusedZone === 'projects' || openedZones.projects
+        ? createProjectCardTexture(
+            activeProject,
+            activeProjectIndex,
+            portfolio.projects.length,
+            isLight,
+          )
+        : null,
+    [isMobile, focusedZone, openedZones.projects, activeProject, activeProjectIndex, portfolio.projects.length, isLight],
   );
   const journalLeftTex = useMemo(
     () => createJournalPageTexture('left', aboutSpread, portfolio),
@@ -506,12 +519,18 @@ export function TheaterArchitecture({
   );
 
   const contactLetterTex = useMemo(
-    () => createContactLetterTexture(emailCopied, portfolio),
-    [emailCopied, portfolio],
+    () =>
+      !isMobile || focusedZone === 'contact' || openedZones.contact
+        ? createContactLetterTexture(emailCopied, portfolio)
+        : null,
+    [isMobile, focusedZone, openedZones.contact, emailCopied, portfolio],
   );
   const skillMatrixTex = useMemo(
-    () => createSkillMatrixTexture(skillGroupIndex, selectedSkillLogo, isLight, portfolio.skillGroups),
-    [skillGroupIndex, selectedSkillLogo, isLight, portfolio.skillGroups],
+    () =>
+      !isMobile || focusedZone === 'skills' || openedZones.skills
+        ? createSkillMatrixTexture(skillGroupIndex, selectedSkillLogo, isLight, portfolio.skillGroups)
+        : null,
+    [isMobile, focusedZone, openedZones.skills, skillGroupIndex, selectedSkillLogo, isLight, portfolio.skillGroups],
   );
 
   const workSignTex = useMemo(() => createShelfLabelTexture('WORK EXP & INTERNSHIPS'), []);
@@ -551,14 +570,14 @@ export function TheaterArchitecture({
   useEffect(() => () => codeTex.dispose(), [codeTex]);
   useEffect(() => () => mobileTex.dispose(), [mobileTex]);
   useEffect(() => () => adminVaultTex.dispose(), [adminVaultTex]);
-  useEffect(() => () => projectCardTex.dispose(), [projectCardTex]);
+  useEffect(() => () => { projectCardTex?.dispose(); }, [projectCardTex]);
   useEffect(() => () => journalLeftTex.dispose(), [journalLeftTex]);
   useEffect(() => () => journalRightTex.dispose(), [journalRightTex]);
   useEffect(() => () => { libBookLeftTex?.dispose(); }, [libBookLeftTex]);
   useEffect(() => () => { libBookRightTex?.dispose(); }, [libBookRightTex]);
   useEffect(() => () => { libraryItemCardTex?.dispose(); }, [libraryItemCardTex]);
-  useEffect(() => () => contactLetterTex.dispose(), [contactLetterTex]);
-  useEffect(() => () => skillMatrixTex.dispose(), [skillMatrixTex]);
+  useEffect(() => () => { contactLetterTex?.dispose(); }, [contactLetterTex]);
+  useEffect(() => () => { skillMatrixTex?.dispose(); }, [skillMatrixTex]);
   useEffect(() => () => workSignTex.dispose(), [workSignTex]);
   useEffect(() => () => eduSignTex.dispose(), [eduSignTex]);
   useEffect(() => () => honoursSignTex.dispose(), [honoursSignTex]);

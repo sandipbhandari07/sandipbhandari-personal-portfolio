@@ -5,6 +5,7 @@ import { RoundedBox } from '@react-three/drei';
 import { CINEMA_REELS, type ThemeMode } from '@/config/scene';
 import { type PortfolioData, type ProjectItem, type TheaterZoneId } from '@/data/portfolio';
 import { drawWindowsIntroDesktop } from './dioramaTextures';
+import { configureAsyncTexture, isMobilePhone } from '@/utils/mobilePerf';
 
 interface CinemaScreenProps {
   portfolio: PortfolioData;
@@ -47,14 +48,14 @@ export function CinemaScreen({
   const introReel = CINEMA_REELS[0];
   const accent = isLight ? introReel.accentLight : introReel.accentDark;
 
-  const { canvas, texture } = useMemo(() => {
+  const { canvas, texture, scale } = useMemo(() => {
+    const mobile = isMobilePhone();
+    const s = mobile ? 0.6 : 1;
     const c = document.createElement('canvas');
-    c.width = 1200;
-    c.height = 840;
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 8;
-    return { canvas: c, texture: tex };
+    c.width = Math.round(1200 * s);
+    c.height = Math.round(840 * s);
+    const tex = configureAsyncTexture(c, 8);
+    return { canvas: c, texture: tex, scale: s };
   }, []);
 
   const bodyDark = useMemo(() => new THREE.Color('#1e2430'), []);
@@ -65,16 +66,17 @@ export function CinemaScreen({
   useEffect(() => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
     drawWindowsIntroDesktop(
       ctx,
-      canvas.width,
-      canvas.height,
+      1200,
+      840,
       isFocused ? openDesktopFolder : null,
       isFocused,
       portfolio,
     );
     texture.needsUpdate = true;
-  }, [canvas, texture, isFocused, openDesktopFolder, portfolio]);
+  }, [canvas, texture, scale, isFocused, openDesktopFolder, portfolio]);
 
   useFrame(({ clock }, delta) => {
     const dt = Math.min(delta, 0.05);

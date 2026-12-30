@@ -72,7 +72,9 @@ rules_version = '2';
 //   - logoUrl: string (required, 0..450000 chars; empty, relative ./ or /, http(s), or data:image/)
 //   - bannerUrl: string (required, 0..650000 chars; empty, relative ./ or /, http(s), or data:image/)
 //   - contactEmail: string (required, valid email, <= 254 chars; public developer support contact)
+//   - secondaryEmail: string (optional, empty or valid email, <= 254 chars; secondary public developer support contact)
 //   - websiteUrl: string (optional, 0..300 chars; empty or http(s) URL)
+//   - developers: list (optional, max 20 items; Console Developer / Contributor profile cards: id, name, role, shortInfo, photoUrl, websiteUrl, isOwner)
 //   - updatedAt: string (required, 1..64 chars, ISO timestamp string)
 //
 // Collection: play_console_apps
@@ -94,6 +96,7 @@ rules_version = '2';
 //   - platform: string (optional, 0..60 chars)
 //   - version: string (optional, 0..40 chars)
 //   - packageName: string (optional, 0..160 chars)
+//   - developedBy: string (optional, 0..160 chars; name(s) of the developer(s) who built the app)
 //   - contentRating: string (optional, 0..80 chars)
 //   - priceLabel: string (optional, 0..80 chars)
 //   - features: list (optional, max 20 items)
@@ -164,6 +167,13 @@ service cloud.firestore {
              email.size() >= 3 &&
              email.size() <= 254 &&
              email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$');
+    }
+
+    // Validate an empty string or valid email address (max 254 chars)
+    function isEmptyOrEmail(email) {
+      return email is string &&
+             email.size() <= 254 &&
+             (email.size() == 0 || isValidEmail(email));
     }
 
     // Validate http(s) URL format
@@ -358,7 +368,9 @@ service cloud.firestore {
         'logoUrl',
         'bannerUrl',
         'contactEmail',
+        'secondaryEmail',
         'websiteUrl',
+        'developers',
         'updatedAt'
       ];
       let requiredKeys = [
@@ -381,7 +393,9 @@ service cloud.firestore {
              isValidImageUrl(data.logoUrl, 450000) &&
              isValidImageUrl(data.bannerUrl, 650000) &&
              isValidEmail(data.contactEmail) &&
+             (!('secondaryEmail' in data) || isEmptyOrEmail(data.secondaryEmail)) &&
              (!('websiteUrl' in data) || isEmptyOrHttpUrl(data.websiteUrl, 300)) &&
+             (!('developers' in data) || isValidList(data.developers, 20)) &&
              isStringInRange(data.updatedAt, 1, 64);
     }
 
@@ -401,6 +415,7 @@ service cloud.firestore {
         'platform',
         'version',
         'packageName',
+        'developedBy',
         'contentRating',
         'priceLabel',
         'features',
@@ -446,6 +461,7 @@ service cloud.firestore {
              isOptionalString(data, 'platform', 0, 60) &&
              isOptionalString(data, 'version', 0, 40) &&
              isOptionalString(data, 'packageName', 0, 160) &&
+             isOptionalString(data, 'developedBy', 0, 160) &&
              isOptionalString(data, 'contentRating', 0, 80) &&
              isOptionalString(data, 'priceLabel', 0, 80) &&
              (!('features' in data) || isValidList(data.features, 20)) &&

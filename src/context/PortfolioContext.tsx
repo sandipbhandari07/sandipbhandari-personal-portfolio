@@ -171,9 +171,18 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       ref,
       (snap) => {
         if (snap.exists()) {
+          const raw = snap.data() as Partial<PlayConsoleProfile>;
           setPlayConsoleProfile({
             ...DEFAULT_PLAY_CONSOLE_PROFILE,
-            ...(snap.data() as Partial<PlayConsoleProfile>),
+            ...raw,
+            secondaryEmail:
+              raw.secondaryEmail !== undefined
+                ? raw.secondaryEmail
+                : DEFAULT_PLAY_CONSOLE_PROFILE.secondaryEmail,
+            developers:
+              Array.isArray(raw.developers)
+                ? raw.developers
+                : DEFAULT_PLAY_CONSOLE_PROFILE.developers,
           });
         } else {
           setPlayConsoleProfile(DEFAULT_PLAY_CONSOLE_PROFILE);
@@ -211,6 +220,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
               platform: raw.platform || 'Android',
               version: raw.version || '1.0.0',
               packageName: raw.packageName || '',
+              developedBy: raw.developedBy || 'Sandip Bhandari',
               contentRating: raw.contentRating || 'Everyone · Family Friendly',
               priceLabel: raw.priceLabel || 'Free · Non-Commercial',
               features: Array.isArray(raw.features) ? raw.features : [],
@@ -295,7 +305,19 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       logoUrl: next.logoUrl || DEFAULT_PLAY_CONSOLE_PROFILE.logoUrl,
       bannerUrl: next.bannerUrl || DEFAULT_PLAY_CONSOLE_PROFILE.bannerUrl,
       contactEmail: next.contactEmail.trim() || DEFAULT_PLAY_CONSOLE_PROFILE.contactEmail,
+      secondaryEmail: (next.secondaryEmail ?? '').trim(),
       websiteUrl: (next.websiteUrl || '').trim(),
+      developers: Array.isArray(next.developers)
+        ? next.developers.slice(0, 20).map((d) => ({
+            id: d.id,
+            name: d.name.trim(),
+            role: d.role.trim(),
+            shortInfo: d.shortInfo.trim(),
+            photoUrl: (d.photoUrl || '').trim(),
+            websiteUrl: (d.websiteUrl || '').trim(),
+            isOwner: Boolean(d.isOwner),
+          }))
+        : DEFAULT_PLAY_CONSOLE_PROFILE.developers || [],
       updatedAt: new Date().toISOString(),
     });
     await setDoc(doc(db, 'play_console', 'profile'), payload);

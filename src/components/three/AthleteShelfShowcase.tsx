@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { RoundedBox } from '@react-three/drei';
+import { configureAsyncTexture, isMobilePhone } from '@/utils/mobilePerf';
 
 interface PortraitCropConfig {
   imageUrl: string;
@@ -25,20 +26,23 @@ function createAthletePortraitTexture({
   focusY,
   cropHeightFrac,
 }: PortraitCropConfig): THREE.CanvasTexture {
+  const mobile = isMobilePhone();
+  const s = mobile ? 0.55 : 1;
+  const W = 512;
+  const H = 640;
   const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 640;
+  c.width = Math.round(W * s);
+  c.height = Math.round(H * s);
   const ctx = c.getContext('2d');
   if (ctx) {
+    ctx.setTransform(s, 0, 0, s, 0, 0);
     ctx.fillStyle = '#141822';
-    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = '#1f2937';
-    ctx.fillRect(18, 18, c.width - 36, c.height - 86);
+    ctx.fillRect(18, 18, W - 36, H - 86);
   }
 
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
+  const tex = configureAsyncTexture(c, 8);
 
   const img = new Image();
   img.crossOrigin = 'anonymous';
@@ -47,19 +51,20 @@ function createAthletePortraitTexture({
     const context = c.getContext('2d');
     if (!context || img.naturalWidth === 0 || img.naturalHeight === 0) return;
 
+    context.setTransform(s, 0, 0, s, 0, 0);
     // Rich dark metallic-graphite mat border
     context.fillStyle = '#121620';
-    context.fillRect(0, 0, c.width, c.height);
+    context.fillRect(0, 0, W, H);
 
     // Subtle inner silver mat hairline
     context.strokeStyle = 'rgba(226, 232, 240, 0.35)';
     context.lineWidth = 3;
-    context.strokeRect(10, 10, c.width - 20, c.height - 20);
+    context.strokeRect(10, 10, W - 20, H - 20);
 
     const padX = 20;
     const padTop = 20;
-    const photoW = c.width - padX * 2;
-    const photoH = c.height - 92; // Leaves clean bottom metallic nameplate strip
+    const photoW = W - padX * 2;
+    const photoH = H - 92; // Leaves clean bottom metallic nameplate strip
     const boxRatio = photoW / photoH;
 
     // Compute tight face-centered source crop window
@@ -108,7 +113,7 @@ function createAthletePortraitTexture({
     context.textAlign = 'center';
     context.textBaseline = 'middle';
     context.font = 'bold 26px sans-serif';
-    context.fillText(label, c.width / 2, padTop + photoH + 34);
+    context.fillText(label, W / 2, padTop + photoH + 34);
     context.textAlign = 'left';
 
     tex.needsUpdate = true;

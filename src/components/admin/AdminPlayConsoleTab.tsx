@@ -1,9 +1,13 @@
 import { useEffect, useState, type ChangeEvent } from 'react';
 import {
+  ArrowDown,
+  ArrowUp,
   CheckCircle2,
+  Crown,
   Edit3,
   ExternalLink,
   FlaskConical,
+  Globe,
   ImagePlus,
   Plus,
   Rocket,
@@ -11,10 +15,12 @@ import {
   Smartphone,
   Trash2,
   Upload,
+  Users,
   X,
 } from 'lucide-react';
 import { usePortfolio } from '@/context/PortfolioContext';
 import type {
+  ConsoleDeveloper,
   PlayAppPhase,
   PlayConsoleApp,
   PlayConsoleProfile,
@@ -32,7 +38,7 @@ const PHASE_OPTIONS: Array<{
 }> = [
   {
     id: 'live',
-    label: 'Released / Live',
+    label: 'Released',
     activeClass: 'bg-emerald-500 text-slate-950 font-bold',
     icon: CheckCircle2,
   },
@@ -119,6 +125,7 @@ function createBlankApp(order: number): PlayConsoleApp {
     platform: 'Android',
     version: '1.0.0',
     packageName: 'com.sampadyax.',
+    developedBy: 'Sandip Bhandari',
     contentRating: 'Everyone · Family Friendly',
     priceLabel: 'Free · Non-Commercial',
     features: [],
@@ -144,11 +151,74 @@ export function AdminPlayConsoleTab({ onToast }: AdminPlayConsoleTabProps) {
     deletePlayConsoleApp,
   } = usePortfolio();
 
-  const [subTab, setSubTab] = useState<'apps' | 'developer'>('apps');
+  const [subTab, setSubTab] = useState<'apps' | 'developer' | 'team'>('apps');
   const [devDraft, setDevDraft] = useState<PlayConsoleProfile>(() =>
     structuredClone(playConsoleProfile),
   );
   const [savingDev, setSavingDev] = useState(false);
+
+  const developersList: ConsoleDeveloper[] = devDraft.developers || [];
+
+  const addDeveloper = () => {
+    if (developersList.length >= 20) {
+      onToast('err', 'Maximum 20 console developers allowed.');
+      return;
+    }
+    const fresh: ConsoleDeveloper = {
+      id: `dev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+      name: '',
+      role: 'Contributor & Developer',
+      shortInfo: '',
+      photoUrl: '',
+      websiteUrl: 'https://',
+      isOwner: false,
+    };
+    setDevDraft((p) => ({
+      ...p,
+      developers: [...(p.developers || []), fresh],
+    }));
+  };
+
+  const updateDeveloper = (id: string, patch: Partial<ConsoleDeveloper>) => {
+    setDevDraft((p) => ({
+      ...p,
+      developers: (p.developers || []).map((d) =>
+        d.id === id ? { ...d, ...patch } : d,
+      ),
+    }));
+  };
+
+  const removeDeveloper = (id: string) => {
+    setDevDraft((p) => ({
+      ...p,
+      developers: (p.developers || []).filter((d) => d.id !== id),
+    }));
+  };
+
+  const moveDeveloper = (idx: number, dir: -1 | 1) => {
+    const target = idx + dir;
+    if (target < 0 || target >= developersList.length) return;
+    const copy = [...developersList];
+    const [moved] = copy.splice(idx, 1);
+    copy.splice(target, 0, moved);
+    setDevDraft((p) => ({ ...p, developers: copy }));
+  };
+
+  const handleUploadContributorPhoto = async (
+    e: ChangeEvent<HTMLInputElement>,
+    devId: string,
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const compressed = await compressImageFile(file, 360, 360, 0.8);
+      updateDeveloper(devId, { photoUrl: compressed });
+      onToast('ok', 'Developer photo uploaded! Click "Save Team Changes" to publish.');
+    } catch (err: unknown) {
+      onToast('err', (err as { message?: string })?.message || 'Could not process photo.');
+    }
+  };
 
   // App create/edit modal state
   const [editingApp, setEditingApp] = useState<PlayConsoleApp | null>(null);
@@ -291,24 +361,24 @@ export function AdminPlayConsoleTab({ onToast }: AdminPlayConsoleTabProps) {
             Google Play Console · {playConsoleProfile.developerName}
           </h3>
           <p className="text-xs text-slate-400">
-            Manage your Play Console developer branding &amp; publish multiple apps across <strong>Released / Live</strong>, <strong>Production</strong>, and <strong>Testing</strong> phases.
+            Manage your Play Console developer branding &amp; publish multiple apps across <strong>Released</strong>, <strong>Production</strong>, and <strong>Testing</strong> phases.
           </p>
         </div>
 
-        <div className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-slate-950/70 p-1">
+        <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-white/10 bg-slate-950/70 p-1">
           <button
             type="button"
             onClick={() => {
               setEditingApp(null);
               setSubTab('apps');
             }}
-            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+            className={`console-snappy rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer ${
               subTab === 'apps'
-                ? 'bg-rose-500 text-white'
+                ? 'bg-gradient-to-r from-rose-500 to-red-600 text-white shadow-md shadow-rose-500/25'
                 : 'text-slate-400 hover:text-white'
             }`}
           >
-            Apps ({playConsoleApps.length})
+            Apps &amp; Phases ({playConsoleApps.length})
           </button>
           <button
             type="button"
@@ -316,20 +386,35 @@ export function AdminPlayConsoleTab({ onToast }: AdminPlayConsoleTabProps) {
               setEditingApp(null);
               setSubTab('developer');
             }}
-            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+            className={`console-snappy rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer ${
               subTab === 'developer'
-                ? 'bg-rose-500 text-white'
+                ? 'bg-gradient-to-r from-rose-500 to-red-600 text-white shadow-md shadow-rose-500/25'
                 : 'text-slate-400 hover:text-white'
             }`}
           >
-            Developer Profile
+            Studio &amp; Emails
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setEditingApp(null);
+              setSubTab('team');
+            }}
+            className={`console-snappy inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer ${
+              subTab === 'team'
+                ? 'bg-gradient-to-r from-rose-500 to-red-600 text-white shadow-md shadow-rose-500/25'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <Users className="h-3.5 w-3.5" />
+            <span>Developers ({developersList.length})</span>
           </button>
         </div>
       </div>
 
-      {/* ═══ SUB-TAB A: DEVELOPER PROFILE (Name, Logo/Photo, Header Banner, Store Link) ═══ */}
+      {/* ═══ SUB-TAB A: STUDIO PROFILE & EMAILS (Name, Logo/Photo, Banner, Primary + Secondary Emails) ═══ */}
       {subTab === 'developer' && (
-        <div className="space-y-5">
+        <div className="admin-panel-enter space-y-5">
           {/* Live Preview Banner + Logo */}
           <div className="overflow-hidden rounded-2xl border border-white/10 bg-slate-950/60">
             <div className="relative h-36 w-full bg-rose-700">
@@ -412,17 +497,30 @@ export function AdminPlayConsoleTab({ onToast }: AdminPlayConsoleTabProps) {
             </div>
             <div>
               <label className="mb-1 block text-[11px] text-slate-400">
-                Developer Contact Email (for Privacy Policy)
+                Primary Contact Email (Console &amp; Privacy Policy)
               </label>
               <input
                 type="email"
                 value={devDraft.contactEmail}
                 onChange={(e) => setDevDraft((p) => ({ ...p, contactEmail: e.target.value }))}
+                placeholder="bhandarisandip882@gmail.com"
                 className="h-10 w-full rounded-xl border border-white/10 bg-slate-950/70 px-3 text-xs text-white outline-none focus:border-rose-400"
               />
             </div>
             <div>
-              <label className="mb-1 block text-[11px] text-slate-400">Website URL</label>
+              <label className="mb-1 block text-[11px] text-slate-400">
+                Secondary Contact Email (Optional)
+              </label>
+              <input
+                type="email"
+                value={devDraft.secondaryEmail ?? ''}
+                onChange={(e) => setDevDraft((p) => ({ ...p, secondaryEmail: e.target.value }))}
+                placeholder="dipnas882@gmail.com"
+                className="h-10 w-full rounded-xl border border-white/10 bg-slate-950/70 px-3 text-xs text-white outline-none focus:border-rose-400"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-[11px] text-slate-400">Studio Website URL</label>
               <input
                 type="url"
                 value={devDraft.websiteUrl}
@@ -454,12 +552,222 @@ export function AdminPlayConsoleTab({ onToast }: AdminPlayConsoleTabProps) {
         </div>
       )}
 
+      {/* ═══ SUB-TAB C: CONSOLE DEVELOPERS & CONTRIBUTORS (Photo, Role, Short Info & Website Redirect!) ═══ */}
+      {subTab === 'team' && (
+        <div className="admin-panel-enter space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-slate-950/55 p-4">
+            <div>
+              <h4 className="font-[var(--font-display)] text-sm font-bold text-white">
+                Console Developers &amp; Contributors
+              </h4>
+              <p className="text-[11px] text-slate-400">
+                Manage the owner &amp; contributors shown on your SampadyaX Console page. Clicking any profile redirects to their personal website.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={addDeveloper}
+                className="console-snappy inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3.5 py-2 text-xs font-bold text-white hover:bg-white/15 cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5 text-rose-400" />
+                <span>Add Developer</span>
+              </button>
+              <button
+                type="button"
+                disabled={savingDev}
+                onClick={handleSaveDevProfile}
+                className="console-snappy inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-rose-500 to-red-600 px-4 py-2 text-xs font-bold text-white shadow-md hover:brightness-110 disabled:opacity-60 cursor-pointer"
+              >
+                <Save className="h-3.5 w-3.5" />
+                <span>{savingDev ? 'Saving Team...' : 'Save Team Changes'}</span>
+              </button>
+            </div>
+          </div>
+
+          {developersList.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-white/15 p-8 text-center text-xs text-slate-400">
+              No console developers listed yet. Click &quot;Add Developer&quot; to add yourself or contributors.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {developersList.map((dev, idx) => {
+                const initials = (dev.name || 'DX')
+                  .split(/\s+/)
+                  .map((w) => w[0])
+                  .join('')
+                  .slice(0, 2)
+                  .toUpperCase();
+                return (
+                  <div
+                    key={dev.id}
+                    className="rounded-2xl border border-white/10 bg-slate-950/60 p-4 sm:p-5 space-y-4"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl border border-white/15 bg-gradient-to-br from-rose-600 to-amber-500 shadow-md">
+                          {dev.photoUrl ? (
+                            <img
+                              src={dev.photoUrl}
+                              alt={dev.name || 'Developer'}
+                              className="h-full w-full object-cover object-top"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center font-[var(--font-display)] text-base font-extrabold text-white">
+                              {initials}
+                            </div>
+                          )}
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <p className="font-[var(--font-display)] text-sm font-bold text-white">
+                              {dev.name || 'New Developer'}
+                            </p>
+                            {dev.isOwner && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300">
+                                <Crown className="h-2.5 w-2.5" />
+                                Owner
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-1 flex flex-wrap items-center gap-2">
+                            <label className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-slate-200 hover:bg-white/20 cursor-pointer">
+                              <ImagePlus className="h-3 w-3 text-rose-400" />
+                              <span>Upload Photo</span>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={(e) => handleUploadContributorPhoto(e, dev.id)}
+                              />
+                            </label>
+                            <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(dev.isOwner)}
+                                onChange={(e) =>
+                                  updateDeveloper(dev.id, { isOwner: e.target.checked })
+                                }
+                                className="accent-amber-400"
+                              />
+                              <span>Console Owner / Handler</span>
+                            </label>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => moveDeveloper(idx, -1)}
+                          disabled={idx === 0}
+                          title="Move up"
+                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-slate-300 hover:text-white disabled:opacity-30 cursor-pointer"
+                        >
+                          <ArrowUp className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => moveDeveloper(idx, 1)}
+                          disabled={idx === developersList.length - 1}
+                          title="Move down"
+                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-slate-300 hover:text-white disabled:opacity-30 cursor-pointer"
+                        >
+                          <ArrowDown className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeDeveloper(dev.id)}
+                          title="Remove developer"
+                          className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-500/15 text-rose-300 hover:bg-rose-500/25 cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1 block text-[11px] text-slate-400">
+                          Developer Name *
+                        </label>
+                        <input
+                          type="text"
+                          value={dev.name}
+                          onChange={(e) => updateDeveloper(dev.id, { name: e.target.value })}
+                          placeholder="e.g., Noyal Nakarmi"
+                          className="h-9 w-full rounded-xl border border-white/10 bg-slate-900 px-3 text-xs font-semibold text-white outline-none focus:border-rose-400"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] text-slate-400">
+                          Role / Title *
+                        </label>
+                        <input
+                          type="text"
+                          value={dev.role}
+                          onChange={(e) => updateDeveloper(dev.id, { role: e.target.value })}
+                          placeholder="e.g., Core Contributor & Developer"
+                          className="h-9 w-full rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white outline-none focus:border-rose-400"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 flex items-center gap-1 text-[11px] text-slate-400">
+                          <Globe className="h-3 w-3 text-rose-400" />
+                          <span>Personal Website Redirect URL</span>
+                        </label>
+                        <input
+                          type="url"
+                          value={dev.websiteUrl}
+                          onChange={(e) => updateDeveloper(dev.id, { websiteUrl: e.target.value })}
+                          placeholder="https://noyalnakarmi.com.np/"
+                          className="h-9 w-full rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white outline-none focus:border-rose-400"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] text-slate-400">
+                          Photo URL (or upload above)
+                        </label>
+                        <input
+                          type="text"
+                          value={
+                            dev.photoUrl.startsWith('data:image/')
+                              ? '[Uploaded Photo]'
+                              : dev.photoUrl
+                          }
+                          onChange={(e) => updateDeveloper(dev.id, { photoUrl: e.target.value })}
+                          placeholder="./assets/... or https://..."
+                          className="h-9 w-full rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white outline-none focus:border-rose-400"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="mb-1 block text-[11px] text-slate-400">
+                        Short Info / Bio (1–2 lines)
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={dev.shortInfo}
+                        onChange={(e) => updateDeveloper(dev.id, { shortInfo: e.target.value })}
+                        placeholder="Short description of their role & contribution to SampadyaX..."
+                        className="w-full rounded-xl border border-white/10 bg-slate-900 p-2.5 text-xs text-white outline-none focus:border-rose-400"
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* ═══ SUB-TAB B: PLAY CONSOLE APPS LIST + FULL APP PUBLISHER FORM ═══ */}
       {subTab === 'apps' && !editingApp && (
-        <div className="space-y-4">
+        <div className="admin-panel-enter space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs text-slate-400">
-              Toggle any app between <strong>Released / Live</strong>, <strong>Production Phase</strong>, and <strong>Testing Phase</strong> with one click.
+              Toggle any app between <strong>Released</strong>, <strong>Production Phase</strong>, and <strong>Testing Phase</strong> with one click.
             </p>
             <button
               type="button"
@@ -640,11 +948,65 @@ export function AdminPlayConsoleTab({ onToast }: AdminPlayConsoleTabProps) {
                 }
                 className="h-10 w-full rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white outline-none focus:border-rose-400"
               >
-                <option value="live">Released / Live</option>
+                <option value="live">Released</option>
                 <option value="production">Production Phase</option>
                 <option value="testing">Testing Phase</option>
               </select>
             </div>
+          </div>
+
+          {/* App Developer Attribution (1-click team selector + custom input!) */}
+          <div className="rounded-2xl border border-white/10 bg-slate-900/70 p-3.5 space-y-2">
+            <label className="block text-[11px] font-semibold text-slate-300">
+              Developed By (App Developer Name(s) shown on Console &amp; App Details) *
+            </label>
+            <input
+              type="text"
+              value={editingApp.developedBy || ''}
+              onChange={(e) =>
+                setEditingApp((p) => (p ? { ...p, developedBy: e.target.value } : p))
+              }
+              placeholder="e.g., Sandip Bhandari or Noyal Nakarmi"
+              className="h-9 w-full rounded-xl border border-white/10 bg-slate-950 px-3 text-xs text-white outline-none focus:border-rose-400"
+            />
+            {developersList.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                <span className="font-mono text-[10px] text-slate-400">Quick select:</span>
+                {developersList
+                  .filter((d) => d.name.trim())
+                  .map((d) => (
+                    <button
+                      key={`pick-${d.id}`}
+                      type="button"
+                      onClick={() =>
+                        setEditingApp((p) => (p ? { ...p, developedBy: d.name } : p))
+                      }
+                      className={`rounded-lg px-2 py-1 text-[10px] font-semibold cursor-pointer transition-colors ${
+                        (editingApp.developedBy || '').trim() === d.name.trim()
+                          ? 'bg-rose-500 text-white'
+                          : 'bg-white/10 text-slate-300 hover:bg-white/15 hover:text-white'
+                      }`}
+                    >
+                      {d.name}
+                    </button>
+                  ))}
+                {developersList.filter((d) => d.name.trim()).length >= 2 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const allNames = developersList
+                        .map((d) => d.name.trim())
+                        .filter(Boolean)
+                        .join(' & ');
+                      setEditingApp((p) => (p ? { ...p, developedBy: allNames } : p));
+                    }}
+                    className="rounded-lg bg-white/10 px-2 py-1 text-[10px] font-semibold text-teal-300 hover:bg-teal-500/20 cursor-pointer"
+                  >
+                    All Team
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="grid gap-3 sm:grid-cols-4">

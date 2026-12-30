@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type MouseEvent } from 'react';
 import {
   ArrowLeft,
+  BookOpen,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -17,12 +18,14 @@ import {
   Sparkles,
   Sun,
   Tag,
+  UserCheck,
   X,
 } from 'lucide-react';
 import type { ThemeMode } from '@/config/scene';
 import type { PlayConsoleApp } from '@/data/portfolio';
 import { usePortfolio } from '@/context/PortfolioContext';
 import { PHASE_META } from './PlayConsolePage';
+import { InteractiveBaristaDemo } from './InteractiveBaristaDemo';
 
 interface PlayAppDetailPageProps {
   app: PlayConsoleApp;
@@ -37,46 +40,101 @@ function updateSpotlight(e: MouseEvent<HTMLElement>) {
   e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`);
 }
 
-interface ParsedBlock {
-  kind: 'heading' | 'numbered' | 'paragraph';
-  text: string;
-  num?: string;
-  lead?: string;
+interface NumberedItem {
+  num: string;
+  title: string;
+  detail: string;
 }
 
-/** Smart formatter so structured Play Store descriptions render as crisp futuristic sections instead of plain walls of text */
-function parseDescriptionBlocks(raw: string): ParsedBlock[] {
+interface SpotlightSection {
+  title: string;
+  paragraphs: string[];
+}
+
+interface StructuredDescription {
+  intro: string[];
+  numberedHeading: string;
+  numberedItems: NumberedItem[];
+  spotlights: SpotlightSection[];
+}
+
+/**
+ * Cleanly structures Play Store descriptions into coordinated UI sections:
+ * - Executive Intro paragraphs
+ * - Balanced Spotlight cards (titled sections)
+ * - Clean Bento Grid for numbered module/curriculum lists (no vertical wall of text!)
+ */
+function structureAppDescription(raw: string): StructuredDescription {
   const lines = raw
     .split(/\n+/)
     .map((l) => l.trim())
     .filter(Boolean);
 
-  return lines.map((line) => {
+  const intro: string[] = [];
+  let numberedHeading = '';
+  const numberedItems: NumberedItem[] = [];
+  const spotlights: SpotlightSection[] = [];
+
+  let currentHeading: string | null = null;
+  let currentParagraphs: string[] = [];
+
+  const flushSection = () => {
+    if (currentHeading && currentParagraphs.length > 0) {
+      spotlights.push({
+        title: currentHeading,
+        paragraphs: currentParagraphs,
+      });
+    }
+    currentHeading = null;
+    currentParagraphs = [];
+  };
+
+  for (const line of lines) {
     const numMatch = line.match(/^(\d+)\.\s+(.*)$/);
     if (numMatch) {
-      const rest = numMatch[2];
-      const dashSplit = rest.split(/\s+—\s+/);
-      if (dashSplit.length >= 2) {
-        return {
-          kind: 'numbered',
-          num: numMatch[1].padStart(2, '0'),
-          lead: dashSplit[0],
-          text: dashSplit.slice(1).join(' — '),
-        };
+      if (currentHeading && !numberedHeading) {
+        numberedHeading = currentHeading;
+        if (currentParagraphs.length > 0) {
+          spotlights.push({ title: currentHeading, paragraphs: currentParagraphs });
+        }
+        currentHeading = null;
+        currentParagraphs = [];
       }
-      return { kind: 'numbered', num: numMatch[1].padStart(2, '0'), text: rest };
+      const rest = numMatch[2];
+      const parts = rest.split(/\s+—\s+/);
+      numberedItems.push({
+        num: numMatch[1].padStart(2, '0'),
+        title: parts[0],
+        detail: parts.length >= 2 ? parts.slice(1).join(' — ') : '',
+      });
+      continue;
     }
 
     const isUpperHeading =
       line.length <= 72 &&
       line === line.toUpperCase() &&
       /[A-Z]{3,}/.test(line);
+
     if (isUpperHeading) {
-      return { kind: 'heading', text: line };
+      flushSection();
+      currentHeading = line
+        .toLowerCase()
+        .replace(/\b\w/g, (ch) => ch.toUpperCase())
+        .replace(/\bAi\b/g, 'AI')
+        .replace(/\bUi\b/g, 'UI');
+      continue;
     }
 
-    return { kind: 'paragraph', text: line };
-  });
+    if (currentHeading) {
+      currentParagraphs.push(line);
+    } else {
+      intro.push(line);
+    }
+  }
+
+  flushSection();
+
+  return { intro, numberedHeading, numberedItems, spotlights };
 }
 
 export function PlayAppDetailPage({
@@ -89,22 +147,38 @@ export function PlayAppDetailPage({
   const [activeShotIdx, setActiveShotIdx] = useState(0);
   const [autoPlay, setAutoPlay] = useState(true);
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
+  const [demoOpen, setDemoOpen] = useState(false);
 
   const phaseMeta = PHASE_META[app.phase];
   const PhaseIcon = phaseMeta.icon;
   const accent = app.accentColor || '#e11d48';
   const totalShots = app.screenshots.length;
-
   const safeShotIdx = totalShots > 0 ? activeShotIdx % totalShots : 0;
+
+  const builtByName = (app.developedBy || 'Sandip Bhandari').trim();
+  const matchedDevelopers = useMemo(() => {
+    const team = playConsoleProfile.developers || [];
+    const lower = builtByName.toLowerCase();
+    return team.filter((d) => d.name && lower.includes(d.name.toLowerCase()));
+  }, [playConsoleProfile.developers, builtByName]);
+
+  const isBaristaDemo =
+    app.slug === 'barista-academy' ||
+    app.id === 'barista-academy' ||
+    app.title.toLowerCase().includes('barista');
+  const hasWebDemo =
+    Boolean(app.liveUrl) &&
+    !app.liveUrl.toLowerCase().includes('github.com');
+  const canTryDemo = isBaristaDemo || hasWebDemo;
 
   // Auto-cycle interactive phone showcase smoothly
   useEffect(() => {
-    if (!autoPlay || totalShots <= 1 || lightboxIdx !== null) return;
+    if (!autoPlay || totalShots <= 1 || lightboxIdx !== null || demoOpen) return;
     const id = window.setInterval(() => {
       setActiveShotIdx((prev) => (prev + 1) % totalShots);
     }, 4200);
     return () => window.clearInterval(id);
-  }, [autoPlay, totalShots, lightboxIdx]);
+  }, [autoPlay, totalShots, lightboxIdx, demoOpen]);
 
   // Keyboard navigation for Fullscreen Lightbox
   useEffect(() => {
@@ -119,8 +193,8 @@ export function PlayAppDetailPage({
     return () => window.removeEventListener('keydown', onKey);
   }, [lightboxIdx, totalShots]);
 
-  const descriptionBlocks = useMemo(
-    () => parseDescriptionBlocks(app.longDescription || app.shortDescription),
+  const structured = useMemo(
+    () => structureAppDescription(app.longDescription || app.shortDescription),
     [app.longDescription, app.shortDescription],
   );
 
@@ -190,12 +264,16 @@ export function PlayAppDetailPage({
           </div>
 
           <div className="flex items-center gap-2">
-            <span
-              className={`hidden items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-[10px] font-bold sm:inline-flex ${phaseMeta.badgeClass}`}
-            >
-              <span className={`h-1.5 w-1.5 rounded-full ${phaseMeta.dotClass} animate-pulse`} />
-              <span>{phaseMeta.label}</span>
-            </span>
+            {canTryDemo && (
+              <button
+                type="button"
+                onClick={() => setDemoOpen(true)}
+                className="console-snappy inline-flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-rose-600 to-amber-500 px-3 text-xs font-bold text-white shadow-md shadow-rose-600/25 hover:brightness-110 cursor-pointer"
+              >
+                <Play className="h-3.5 w-3.5 fill-current" />
+                <span>Try Live Demo</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -213,7 +291,7 @@ export function PlayAppDetailPage({
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto max-w-5xl space-y-10 px-4 pt-6 sm:px-6 sm:pt-8">
+      <main className="relative z-10 mx-auto max-w-5xl space-y-8 px-4 pt-6 sm:px-6 sm:pt-8">
         {/* ═══ 1. FUTURISTIC APP HERO LAUNCH CARD ═══ */}
         <section
           className="console-reveal overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-2xl backdrop-blur-xl"
@@ -225,7 +303,7 @@ export function PlayAppDetailPage({
               <img
                 src={app.bannerUrl}
                 alt={`${app.title} Feature Banner`}
-                className="console-snappy h-full w-full object-cover hover:scale-[1.03]"
+                className="console-snappy h-full w-full object-cover object-left hover:scale-[1.03]"
               />
             ) : (
               <div
@@ -291,19 +369,37 @@ export function PlayAppDetailPage({
                     {app.title}
                   </h1>
 
-                  <p className="text-xs font-semibold text-rose-600 dark:text-rose-400">
-                    {playConsoleProfile.developerName}
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
+                    <span className="font-semibold text-rose-600 dark:text-rose-400">
+                      {playConsoleProfile.developerName}
+                    </span>
+                    <span className="text-[var(--ink-muted)]">·</span>
+                    <span className="inline-flex items-center gap-1 font-semibold text-[var(--ink)]">
+                      <UserCheck className="h-3.5 w-3.5 text-emerald-500" />
+                      <span>Developed by {builtByName}</span>
+                    </span>
                     {app.packageName ? (
-                      <span className="ml-2 font-mono font-normal text-[var(--ink-muted)]">
+                      <span className="font-mono font-normal text-[var(--ink-muted)]">
                         · {app.packageName}
                       </span>
                     ) : null}
-                  </p>
+                  </div>
                 </div>
               </div>
 
-              {/* Magnetic Action Buttons */}
+              {/* Magnetic Action Buttons (Try Live Demo + Store/Source links) */}
               <div className="flex flex-wrap items-center gap-2.5 sm:pt-1">
+                {canTryDemo && (
+                  <button
+                    type="button"
+                    onClick={() => setDemoOpen(true)}
+                    className="console-snappy inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-rose-600 via-red-500 to-amber-500 px-5 py-3 text-xs font-extrabold text-white shadow-lg shadow-rose-600/30 hover:-translate-y-0.5 hover:brightness-110 cursor-pointer"
+                  >
+                    <Smartphone className="h-4 w-4" />
+                    <span>Try Live Demo</span>
+                    <Play className="h-3.5 w-3.5 fill-current" />
+                  </button>
+                )}
                 {app.playStoreUrl && (
                   <a
                     href={app.playStoreUrl}
@@ -346,9 +442,10 @@ export function PlayAppDetailPage({
               {app.shortDescription}
             </p>
 
-            {/* Futuristic Telemetry Spec Strip */}
-            <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {/* Futuristic Telemetry Spec Strip (Includes Built By Developer!) */}
+            <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-5">
               {[
+                { label: 'Developed By', value: builtByName, icon: UserCheck },
                 { label: 'Category', value: app.category || 'Productivity', icon: Layers },
                 { label: 'Version', value: `v${app.version || '1.0.0'}`, icon: Cpu },
                 { label: 'Content Rating', value: app.contentRating || 'Everyone', icon: ShieldCheck },
@@ -374,6 +471,59 @@ export function PlayAppDetailPage({
                 );
               })}
             </div>
+
+            {/* Clickable Developer Attribution Card(s) inside App Details */}
+            {matchedDevelopers.length > 0 && (
+              <div className="mt-4 flex flex-wrap items-center gap-2.5">
+                {matchedDevelopers.map((dev) => {
+                  const initials = dev.name
+                    .split(/\s+/)
+                    .map((w) => w[0])
+                    .join('')
+                    .slice(0, 2)
+                    .toUpperCase();
+                  const hasSite = Boolean(dev.websiteUrl?.trim());
+                  const Wrapper = hasSite ? 'a' : 'div';
+                  const props = hasSite
+                    ? { href: dev.websiteUrl, target: '_blank', rel: 'noreferrer' }
+                    : {};
+                  return (
+                    <Wrapper
+                      key={dev.id}
+                      {...props}
+                      className={`console-snappy inline-flex items-center gap-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface-subtle)]/85 px-3.5 py-2 hover:border-rose-500/45 ${
+                        hasSite ? 'cursor-pointer' : ''
+                      }`}
+                    >
+                      <div className="h-8 w-8 shrink-0 overflow-hidden rounded-xl bg-gradient-to-br from-rose-600 to-amber-500">
+                        {dev.photoUrl ? (
+                          <img
+                            src={dev.photoUrl}
+                            alt={dev.name}
+                            className="h-full w-full object-cover object-top"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center font-mono text-[10px] font-extrabold text-white">
+                            {initials}
+                          </div>
+                        )}
+                      </div>
+                      <div className="text-left">
+                        <p className="text-xs font-bold leading-tight text-[var(--ink)]">
+                          {dev.name}
+                        </p>
+                        <p className="font-mono text-[10px] text-rose-500">
+                          {dev.role}
+                        </p>
+                      </div>
+                      {hasSite && (
+                        <ExternalLink className="ml-1 h-3 w-3 text-[var(--ink-muted)]" />
+                      )}
+                    </Wrapper>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </section>
 
@@ -381,7 +531,7 @@ export function PlayAppDetailPage({
         {totalShots > 0 && (
           <section
             className="console-reveal overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-2xl backdrop-blur-xl sm:p-8"
-            style={{ animationDelay: '110ms' }}
+            style={{ animationDelay: '100ms' }}
           >
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-5">
               <div>
@@ -393,7 +543,17 @@ export function PlayAppDetailPage({
                 </h2>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {canTryDemo && (
+                  <button
+                    type="button"
+                    onClick={() => setDemoOpen(true)}
+                    className="console-snappy inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-3.5 py-1.5 font-mono text-[11px] font-extrabold text-slate-950 shadow-md shadow-emerald-500/20 hover:brightness-110 cursor-pointer"
+                  >
+                    <Play className="h-3 w-3 fill-current" />
+                    <span>Run Interactive Phone Demo</span>
+                  </button>
+                )}
                 {totalShots > 1 && (
                   <button
                     type="button"
@@ -428,7 +588,6 @@ export function PlayAppDetailPage({
               {/* Left: Levitating Futuristic Smartphone Mockup Stage */}
               <div className="flex flex-col items-center justify-center lg:col-span-5">
                 <div className="relative flex items-center justify-center">
-                  {/* Ambient Device Halo */}
                   <div
                     aria-hidden="true"
                     className="pointer-events-none absolute -inset-6 rounded-full opacity-40 blur-3xl"
@@ -437,7 +596,6 @@ export function PlayAppDetailPage({
                     }}
                   />
 
-                  {/* Prev Arrow */}
                   {totalShots > 1 && (
                     <button
                       type="button"
@@ -449,14 +607,11 @@ export function PlayAppDetailPage({
                     </button>
                   )}
 
-                  {/* Sleek 3D Titanium Smartphone Frame */}
                   <div
                     onClick={() => setLightboxIdx(safeShotIdx)}
                     className="console-float-device group relative z-10 w-[238px] rounded-[38px] border-[6px] border-slate-800 bg-slate-950 p-1.5 shadow-[0_28px_70px_rgba(0,0,0,0.55)] ring-1 ring-white/15 sm:w-[264px] cursor-pointer"
                   >
-                    {/* Dynamic Island Speaker Pill */}
                     <div className="pointer-events-none absolute left-1/2 top-3 z-20 h-4 w-20 -translate-x-1/2 rounded-full bg-black/90 ring-1 ring-white/10" />
-
                     <div className="relative aspect-[9/16] w-full overflow-hidden rounded-[30px] bg-slate-900">
                       <img
                         key={`stage-shot-${safeShotIdx}`}
@@ -464,7 +619,6 @@ export function PlayAppDetailPage({
                         alt={`${app.title} Screen ${safeShotIdx + 1}`}
                         className="console-screen-swap h-full w-full object-cover"
                       />
-                      {/* Hover Zoom Hint */}
                       <div className="console-snappy pointer-events-none absolute inset-0 flex items-end justify-center bg-gradient-to-t from-black/65 via-transparent to-transparent pb-4 opacity-0 group-hover:opacity-100">
                         <span className="inline-flex items-center gap-1.5 rounded-full bg-black/75 px-3 py-1 font-mono text-[10px] font-bold text-white backdrop-blur-md">
                           <Maximize2 className="h-3 w-3" />
@@ -474,7 +628,6 @@ export function PlayAppDetailPage({
                     </div>
                   </div>
 
-                  {/* Next Arrow */}
                   {totalShots > 1 && (
                     <button
                       type="button"
@@ -487,7 +640,6 @@ export function PlayAppDetailPage({
                   )}
                 </div>
 
-                {/* Screen Progress Indicator Pills */}
                 {totalShots > 1 && (
                   <div className="mt-5 flex items-center gap-2">
                     {app.screenshots.map((_, i) => {
@@ -521,7 +673,7 @@ export function PlayAppDetailPage({
                     {String(totalShots).padStart(2, '0')}
                   </span>
                   <span className="font-mono text-[11px] text-[var(--ink-muted)]">
-                    Select any screen to preview · Click phone to expand
+                    Select any screen · Click phone to zoom
                   </span>
                 </div>
 
@@ -568,112 +720,93 @@ export function PlayAppDetailPage({
           </section>
         )}
 
-        {/* ═══ 3. STRUCTURED OVERVIEW + INTERACTIVE HIGHLIGHTS + RELEASE NOTES ═══ */}
+        {/* ═══ 3. COORDINATED ABOUT OVERVIEW + WHAT'S NEW (BALANCED 2-COLUMN ROW) ═══ */}
         <section
-          className="console-reveal grid gap-6 md:grid-cols-12"
-          style={{ animationDelay: '180ms' }}
+          className="console-reveal grid gap-6 lg:grid-cols-12"
+          style={{ animationDelay: '150ms' }}
         >
-          <div className={`space-y-6 ${app.releaseNotes ? 'md:col-span-8' : 'md:col-span-12'}`}>
-            {/* Key Highlights Grid (elevated above long description for crisp scannability!) */}
-            {app.features.length > 0 && (
-              <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-xl backdrop-blur-xl sm:p-7">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="flex items-center gap-2 font-[var(--font-display)] text-lg font-extrabold text-[var(--ink)]">
-                    <Sparkles className="h-4.5 w-4.5 text-rose-500" />
-                    <span>Key Highlights &amp; Features</span>
+          {/* Left: Clean Executive About Overview Card */}
+          <div
+            onMouseMove={updateSpotlight}
+            className={`futuristic-spotlight-card flex flex-col justify-between rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-xl backdrop-blur-xl sm:p-7 ${
+              app.releaseNotes ? 'lg:col-span-7' : 'lg:col-span-12'
+            }`}
+          >
+            <div className="relative z-10 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-rose-500">
+                    App Overview
+                  </p>
+                  <h2 className="mt-0.5 font-[var(--font-display)] text-xl font-extrabold text-[var(--ink)] sm:text-2xl">
+                    About {app.title}
                   </h2>
-                  <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[10px] font-bold text-emerald-600 dark:text-emerald-300">
-                    {app.features.length} Highlights
-                  </span>
                 </div>
-
-                <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                  {app.features.map((feat, idx) => (
-                    <div
-                      key={`feat-${idx}`}
-                      onMouseMove={updateSpotlight}
-                      className="futuristic-spotlight-card console-snappy flex items-start gap-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface-subtle)]/75 p-3.5 hover:-translate-y-0.5 hover:border-emerald-500/40"
-                    >
-                      <CheckCircle2 className="relative z-10 mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
-                      <span className="relative z-10 text-xs font-medium leading-relaxed text-[var(--ink-secondary)]">
-                        {feat}
-                      </span>
-                    </div>
-                  ))}
-                </div>
+                <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-rose-500/12 text-rose-500 ring-1 ring-rose-500/25">
+                  <BookOpen className="h-5 w-5" />
+                </span>
               </div>
-            )}
 
-            {/* About This App (Clean Structured Typography) */}
-            <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-xl backdrop-blur-xl sm:p-7">
-              <h2 className="font-[var(--font-display)] text-lg font-extrabold text-[var(--ink)]">
-                About this app
-              </h2>
-
-              <div className="mt-5 space-y-3.5 text-sm leading-7 text-[var(--ink-secondary)]">
-                {descriptionBlocks.map((block, idx) => {
-                  if (block.kind === 'heading') {
-                    return (
-                      <h3
-                        key={`desc-h-${idx}`}
-                        className="pt-3 font-mono text-xs font-extrabold uppercase tracking-widest text-rose-500 dark:text-rose-400"
-                      >
-                        {block.text}
-                      </h3>
-                    );
-                  }
-                  if (block.kind === 'numbered') {
-                    return (
-                      <div
-                        key={`desc-n-${idx}`}
-                        className="console-snappy flex items-start gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)]/65 px-3.5 py-2.5 hover:border-rose-500/35"
-                      >
-                        <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-rose-500/15 font-mono text-[10px] font-bold text-rose-600 dark:text-rose-300">
-                          {block.num}
-                        </span>
-                        <p className="text-xs leading-relaxed text-[var(--ink-secondary)]">
-                          {block.lead ? (
-                            <>
-                              <strong className="font-semibold text-[var(--ink)]">
-                                {block.lead}
-                              </strong>{' '}
-                              — {block.text}
-                            </>
-                          ) : (
-                            block.text
-                          )}
-                        </p>
-                      </div>
-                    );
-                  }
-                  return <p key={`desc-p-${idx}`}>{block.text}</p>;
-                })}
+              <div className="space-y-3 text-sm leading-7 text-[var(--ink-secondary)]">
+                {structured.intro.map((para, idx) => (
+                  <p
+                    key={`intro-${idx}`}
+                    className={
+                      idx === 0 && structured.intro.length > 1
+                        ? 'font-[var(--font-display)] text-base font-bold text-[var(--ink)]'
+                        : ''
+                    }
+                  >
+                    {para}
+                  </p>
+                ))}
               </div>
             </div>
+
+            {canTryDemo && (
+              <div className="relative z-10 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-subtle)]/80 px-4 py-3.5">
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-[var(--ink)]">
+                    Experience {app.title} right in your browser
+                  </p>
+                  <p className="text-[11px] text-[var(--ink-muted)]">
+                    Interactive mobile simulator with live tools, lessons &amp; AI coach
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDemoOpen(true)}
+                  className="console-snappy inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-rose-600 to-amber-500 px-4 py-2 text-xs font-extrabold text-white shadow-md hover:brightness-110 cursor-pointer"
+                >
+                  <Play className="h-3.5 w-3.5 fill-current" />
+                  <span>Try Demo</span>
+                </button>
+              </div>
+            )}
           </div>
 
-          {/* Right Sidebar: Futuristic Release Notes Panel */}
+          {/* Right: Matching Height What's New Changelog Card */}
           {app.releaseNotes && (
-            <div className="space-y-5 md:col-span-4">
-              <div className="sticky top-20 overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-xl backdrop-blur-xl">
-                <div
-                  className="h-1.5 w-full"
-                  style={{
-                    background: `linear-gradient(90deg, ${accent}, #e11d48, #14b8a6)`,
-                  }}
-                />
-                <div className="p-5 sm:p-6 space-y-3.5">
+            <div className="flex flex-col overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-xl backdrop-blur-xl lg:col-span-5">
+              <div
+                className="h-1.5 w-full shrink-0"
+                style={{
+                  background: `linear-gradient(90deg, ${accent}, #e11d48, #14b8a6)`,
+                }}
+              />
+              <div className="flex flex-1 flex-col justify-between p-6 sm:p-7 space-y-4">
+                <div className="space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <p className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-rose-500">
                       <Tag className="h-3.5 w-3.5" />
                       <span>What&apos;s New</span>
                     </p>
-                    <span className="rounded-lg bg-[var(--surface-subtle)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--ink)]">
+                    <span className="rounded-lg bg-[var(--surface-subtle)] px-2.5 py-1 font-mono text-[11px] font-bold text-[var(--ink)]">
                       v{app.version || '1.0.0'}
                     </span>
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     {releaseLines.map((line, i) => {
                       const isBullet = line.startsWith('•') || line.startsWith('-');
                       return (
@@ -681,8 +814,8 @@ export function PlayAppDetailPage({
                           key={`rel-${i}`}
                           className={
                             isBullet
-                              ? 'flex items-start gap-2 text-xs leading-relaxed text-[var(--ink-secondary)]'
-                              : 'text-xs font-semibold text-[var(--ink)]'
+                              ? 'flex items-start gap-2.5 text-xs leading-relaxed text-[var(--ink-secondary)]'
+                              : 'text-sm font-bold text-[var(--ink)]'
                           }
                         >
                           {isBullet ? (
@@ -702,6 +835,131 @@ export function PlayAppDetailPage({
             </div>
           )}
         </section>
+
+        {/* ═══ 4. FEATURE SPOTLIGHT BENTO ROW (COORDINATED CARDS — ZERO WALL OF TEXT!) ═══ */}
+        {structured.spotlights.length > 0 && (
+          <section
+            className={`console-reveal grid gap-5 ${
+              structured.spotlights.length === 1
+                ? 'grid-cols-1'
+                : structured.spotlights.length === 2
+                  ? 'md:grid-cols-2'
+                  : 'md:grid-cols-3'
+            }`}
+            style={{ animationDelay: '185ms' }}
+          >
+            {structured.spotlights.map((sec, idx) => (
+              <div
+                key={`spot-${idx}`}
+                onMouseMove={updateSpotlight}
+                className="futuristic-spotlight-card console-snappy flex flex-col rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-xl backdrop-blur-xl hover:-translate-y-1 hover:border-rose-500/40"
+              >
+                <div className="relative z-10 flex items-center gap-2.5">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-rose-500/15 font-mono text-xs font-extrabold text-rose-500">
+                    0{idx + 1}
+                  </span>
+                  <h3 className="font-[var(--font-display)] text-base font-extrabold leading-snug text-[var(--ink)]">
+                    {sec.title}
+                  </h3>
+                </div>
+                <div className="relative z-10 mt-3.5 space-y-2.5 text-xs leading-6 text-[var(--ink-secondary)]">
+                  {sec.paragraphs.map((p, pi) => (
+                    <p key={`sp-${pi}`}>{p}</p>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </section>
+        )}
+
+        {/* ═══ 5. KEY HIGHLIGHTS & FEATURES (FULL-WIDTH COORDINATED BENTO GRID) ═══ */}
+        {app.features.length > 0 && (
+          <section
+            className="console-reveal rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-xl backdrop-blur-xl sm:p-8"
+            style={{ animationDelay: '215ms' }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-5 border-b border-[var(--border)]">
+              <div>
+                <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-emerald-500">
+                  Core Capabilities
+                </p>
+                <h2 className="mt-0.5 flex items-center gap-2 font-[var(--font-display)] text-xl font-extrabold text-[var(--ink)]">
+                  <Sparkles className="h-4.5 w-4.5 text-rose-500" />
+                  <span>Key Highlights &amp; Features</span>
+                </h2>
+              </div>
+              <span className="rounded-full bg-emerald-500/15 px-3 py-1 font-mono text-[11px] font-bold text-emerald-600 dark:text-emerald-300">
+                {app.features.length} Highlights
+              </span>
+            </div>
+
+            <div className="mt-5 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+              {app.features.map((feat, idx) => (
+                <div
+                  key={`feat-${idx}`}
+                  onMouseMove={updateSpotlight}
+                  className="futuristic-spotlight-card console-snappy flex flex-col justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-subtle)]/75 p-4 hover:-translate-y-0.5 hover:border-emerald-500/45"
+                >
+                  <div className="relative z-10 flex items-center justify-between">
+                    <CheckCircle2 className="h-4.5 w-4.5 text-emerald-500" />
+                    <span className="font-mono text-[10px] font-bold text-[var(--ink-muted)]">
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+                  </div>
+                  <p className="relative z-10 text-xs font-medium leading-relaxed text-[var(--ink-secondary)]">
+                    {feat}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* ═══ 6. STRUCTURED MODULES / CURRICULUM BENTO GRID (BALANCED 3-COLUMN GRID!) ═══ */}
+        {structured.numberedItems.length > 0 && (
+          <section
+            className="console-reveal rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-xl backdrop-blur-xl sm:p-8"
+            style={{ animationDelay: '245ms' }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-5">
+              <div>
+                <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-rose-500">
+                  Inside The App
+                </p>
+                <h2 className="mt-0.5 font-[var(--font-display)] text-xl font-extrabold text-[var(--ink)]">
+                  {structured.numberedHeading || 'Complete Module Breakdown'}
+                </h2>
+              </div>
+              <span className="rounded-full bg-rose-500/15 px-3 py-1 font-mono text-[11px] font-bold text-rose-600 dark:text-rose-300">
+                {structured.numberedItems.length} Modules
+              </span>
+            </div>
+
+            <div className="mt-5 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+              {structured.numberedItems.map((item) => (
+                <div
+                  key={`mod-${item.num}`}
+                  onMouseMove={updateSpotlight}
+                  className="futuristic-spotlight-card console-snappy flex flex-col gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface-subtle)]/75 p-4 hover:-translate-y-0.5 hover:border-rose-500/40"
+                >
+                  <div className="relative z-10 flex items-center gap-2.5">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-rose-500/15 font-mono text-[11px] font-extrabold text-rose-600 dark:text-rose-300">
+                      {item.num}
+                    </span>
+                    <h3 className="font-[var(--font-display)] text-sm font-bold leading-snug text-[var(--ink)]">
+                      {item.title}
+                    </h3>
+                  </div>
+                  {item.detail && (
+                    <p className="relative z-10 text-xs leading-relaxed text-[var(--ink-muted)]">
+                      {item.detail}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
       </main>
 
       {/* ═══ INTERACTIVE FULLSCREEN SCREENSHOT LIGHTBOX ═══ */}
@@ -765,6 +1023,41 @@ export function PlayAppDetailPage({
               <ChevronRight className="h-6 w-6" />
             </button>
           )}
+        </div>
+      )}
+
+      {/* ═══ LIVE INTERACTIVE MOBILE PHONE APP DEMO SIMULATOR ═══ */}
+      {demoOpen && isBaristaDemo && (
+        <InteractiveBaristaDemo
+          onClose={() => setDemoOpen(false)}
+          appLogo={app.logoUrl || './images/apps/barista-academy/logo.png'}
+        />
+      )}
+
+      {/* Generic Live Web Demo in Phone Frame for any future app with a web demo URL */}
+      {demoOpen && !isBaristaDemo && hasWebDemo && (
+        <div
+          onClick={() => setDemoOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-xl animate-[fadeIn_200ms_ease-out]"
+        >
+          <button
+            type="button"
+            onClick={() => setDemoOpen(false)}
+            aria-label="Close live demo"
+            className="absolute right-5 top-5 rounded-full border border-white/15 bg-white/10 p-2.5 text-white hover:bg-white/25 cursor-pointer"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="h-[690px] max-h-[86vh] w-[356px] max-w-[92vw] overflow-hidden rounded-[46px] border-[7px] border-slate-800 bg-slate-950 p-1.5 shadow-2xl ring-1 ring-white/20"
+          >
+            <iframe
+              src={app.liveUrl}
+              title={`${app.title} Live Demo`}
+              className="h-full w-full rounded-[38px] bg-white"
+            />
+          </div>
         </div>
       )}
     </div>

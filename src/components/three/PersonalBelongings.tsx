@@ -14,6 +14,7 @@ import {
   createVinylCDTexture,
 } from './dioramaTextures';
 import { iuMusicPlayer } from '@/lib/iuMusicPlayer';
+import { isMobilePhone } from '@/utils/mobilePerf';
 
 const FLOOR_Y = 0.26;
 
@@ -100,7 +101,13 @@ export function PersonalBelongings({
   const dotaCardRef = useRef<THREE.Group | null>(null);
   const dotaBurstT = useRef(-1);
 
-  // High-DPI Textures
+  const isMobile = useMemo(() => isMobilePhone(), []);
+  const [dotaEverOpened, setDotaEverOpened] = useState(false);
+  useEffect(() => {
+    if (dotaCardOpen) setDotaEverOpened(true);
+  }, [dotaCardOpen]);
+
+  // High-DPI Textures (automatically downscaled on mobile; Dota 2 hologram card lazy-loaded on mobile!)
   const cr7JerseyTex = useMemo(() => createCR7JerseyTexture(), []);
   const realMadridFrameTex = useMemo(() => createRealMadridFrameTexture(), []);
   const spotifyIUTex = useMemo(() => createSpotifyIUTexture(iuPlaying), [iuPlaying]);
@@ -108,7 +115,10 @@ export function PersonalBelongings({
   const footballTex = useMemo(() => createFootballTexture(), []);
   const basketballTex = useMemo(() => createBasketballTexture(), []);
   const dota2EmblemTex = useMemo(() => createDota2EmblemTexture(), []);
-  const dota2StatsTex = useMemo(() => createDota2StatsTexture(), []);
+  const dota2StatsTex = useMemo(
+    () => (!isMobile || dotaCardOpen || dotaEverOpened ? createDota2StatsTexture() : null),
+    [isMobile, dotaCardOpen, dotaEverOpened],
+  );
   const siuuuTextTex = useMemo(() => createSiuuuTextTexture(), []);
 
   useEffect(() => () => cr7JerseyTex.dispose(), [cr7JerseyTex]);
@@ -118,7 +128,7 @@ export function PersonalBelongings({
   useEffect(() => () => footballTex.dispose(), [footballTex]);
   useEffect(() => () => basketballTex.dispose(), [basketballTex]);
   useEffect(() => () => dota2EmblemTex.dispose(), [dota2EmblemTex]);
-  useEffect(() => () => dota2StatsTex.dispose(), [dota2StatsTex]);
+  useEffect(() => () => { dota2StatsTex?.dispose(); }, [dota2StatsTex]);
   useEffect(() => () => siuuuTextTex.dispose(), [siuuuTextTex]);
 
   // Resting CR7 SIUUU! iconic open-arm diagonal downward-and-back angle
