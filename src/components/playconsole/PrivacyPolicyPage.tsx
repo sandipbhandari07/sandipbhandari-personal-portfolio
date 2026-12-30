@@ -347,7 +347,7 @@ export function PrivacyPolicyPage({
                 Developer
               </p>
               <p className="mt-2 text-sm font-medium text-[var(--ink)]">
-                {devName} (Sandip Bhandari)
+                {devName}
               </p>
             </div>
 
