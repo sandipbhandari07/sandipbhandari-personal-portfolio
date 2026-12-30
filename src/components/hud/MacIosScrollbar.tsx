@@ -2,16 +2,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 interface MacIosScrollbarProps {
   active: boolean;
+  routeKey?: string;
 }
 
 /**
- * Floating macOS + iPhone Combo Overlay Scrollbar for Simple View:
+ * Floating macOS + iPhone Combo Overlay Scrollbar for Simple View, Play Console & App Details:
  * - Hides the chunky native Windows scrollbar while active.
  * - Rests as a whisper-thin translucent iPhone capsule along the right edge.
  * - Morphs smoothly into a thicker glossy macOS pill while scrolling, hovering, or dragging,
  *   paired with a subtle floating % progress bubble that gently fades out when idle.
  */
-export function MacIosScrollbar({ active }: MacIosScrollbarProps) {
+export function MacIosScrollbar({ active, routeKey = '' }: MacIosScrollbarProps) {
   const [thumbTop, setThumbTop] = useState(0);
   const [thumbHeight, setThumbHeight] = useState(56);
   const [percent, setPercent] = useState(0);
@@ -65,6 +66,8 @@ export function MacIosScrollbar({ active }: MacIosScrollbarProps) {
   useEffect(() => {
     if (!active) return;
     syncMetrics();
+    const rafId = window.requestAnimationFrame(() => syncMetrics());
+    const tId = window.setTimeout(() => syncMetrics(), 220);
 
     const onScroll = () => {
       syncMetrics();
@@ -81,12 +84,14 @@ export function MacIosScrollbar({ active }: MacIosScrollbarProps) {
     ro.observe(document.body);
 
     return () => {
+      window.cancelAnimationFrame(rafId);
+      window.clearTimeout(tId);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onResize);
       ro.disconnect();
       if (idleTimerRef.current) window.clearTimeout(idleTimerRef.current);
     };
-  }, [active, syncMetrics]);
+  }, [active, routeKey, syncMetrics]);
 
   // Smooth macOS-style thumb dragging
   useEffect(() => {

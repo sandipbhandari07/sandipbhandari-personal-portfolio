@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -19,8 +20,13 @@ import {
 } from 'firebase/firestore';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import {
+  DEFAULT_PLAY_CONSOLE_APPS,
+  DEFAULT_PLAY_CONSOLE_PROFILE,
   PORTFOLIO,
   type CvRecord,
+  type PlayAppPhase,
+  type PlayConsoleApp,
+  type PlayConsoleProfile,
   type PortfolioData,
 } from '@/data/portfolio';
 import { ADMIN_EMAIL, auth, db } from '@/lib/firebase';
@@ -33,7 +39,13 @@ interface PortfolioContextValue {
   isAdmin: boolean;
   cvs: CvRecord[];
   cvsLoading: boolean;
+  playConsoleProfile: PlayConsoleProfile;
+  playConsoleApps: PlayConsoleApp[];
   savePortfolio: (next: PortfolioData) => Promise<void>;
+  savePlayConsoleProfile: (next: PlayConsoleProfile) => Promise<void>;
+  savePlayConsoleApp: (app: PlayConsoleApp) => Promise<void>;
+  updatePlayConsoleAppPhase: (appId: string, phase: PlayAppPhase) => Promise<void>;
+  deletePlayConsoleApp: (appId: string) => Promise<void>;
   refreshCvs: () => Promise<void>;
   uploadCvRecord: (cv: CvRecord, makeActive: boolean) => Promise<void>;
   setActiveCv: (cvId: string) => Promise<void>;
@@ -105,6 +117,14 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [cvs, setCvs] = useState<CvRecord[]>([]);
   const [cvsLoading, setCvsLoading] = useState(false);
+  const [playConsoleProfile, setPlayConsoleProfile] = useState<PlayConsoleProfile>(
+    DEFAULT_PLAY_CONSOLE_PROFILE,
+  );
+  const [playConsoleApps, setPlayConsoleApps] = useState<PlayConsoleApp[]>(
+    DEFAULT_PLAY_CONSOLE_APPS,
+  );
+  const hasFirestoreAppsRef = useRef(false);
+  const dismissedDefaultAppIdsRef = useRef<Set<string>>(new Set());
 
   const isAdmin = Boolean(
     user &&
@@ -139,6 +159,90 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       () => {
         // Offline or Firestore still initializing — cleanly keep bundled fallback data
         setLoading(false);
+      },
+    );
+    return () => unsub();
+  }, []);
+
+  // Subscribe to SampadyaX Google Play Console developer profile (`play_console/profile`)
+  useEffect(() => {
+    const ref = doc(db, 'play_console', 'profile');
+    const unsub = onSnapshot(
+      ref,
+      (snap) => {
+        if (snap.exists()) {
+          setPlayConsoleProfile({
+            ...DEFAULT_PLAY_CONSOLE_PROFILE,
+            ...(snap.data() as Partial<PlayConsoleProfile>),
+          });
+        } else {
+          setPlayConsoleProfile(DEFAULT_PLAY_CONSOLE_PROFILE);
+        }
+      },
+      () => {
+        setPlayConsoleProfile(DEFAULT_PLAY_CONSOLE_PROFILE);
+      },
+    );
+    return () => unsub();
+  }, []);
+
+  // Subscribe to all SampadyaX Google Play Console apps (`play_console_apps`)
+  useEffect(() => {
+    const colRef = collection(db, 'play_console_apps');
+    const unsub = onSnapshot(
+      colRef,
+      (snap) => {
+        const list: PlayConsoleApp[] = snap.docs
+          .map((d) => {
+            const raw = d.data() as Partial<PlayConsoleApp>;
+            return {
+              id: raw.id || d.id,
+              slug: raw.slug || d.id,
+              title: raw.title || 'Untitled App',
+              phase: (raw.phase === 'live' || raw.phase === 'testing' || raw.phase === 'production'
+                ? raw.phase
+                : 'testing') as PlayAppPhase,
+              shortDescription: raw.shortDescription || '',
+              longDescription: raw.longDescription || '',
+              logoUrl: raw.logoUrl || '',
+              bannerUrl: raw.bannerUrl || '',
+              screenshots: Array.isArray(raw.screenshots) ? raw.screenshots : [],
+              category: raw.category || 'Productivity',
+              platform: raw.platform || 'Android',
+              version: raw.version || '1.0.0',
+              packageName: raw.packageName || '',
+              contentRating: raw.contentRating || 'Everyone · Family Friendly',
+              priceLabel: raw.priceLabel || 'Free · Non-Commercial',
+              features: Array.isArray(raw.features) ? raw.features : [],
+              releaseNotes: raw.releaseNotes || '',
+              playStoreUrl: raw.playStoreUrl || '',
+              appStoreUrl: raw.appStoreUrl || '',
+              liveUrl: raw.liveUrl || '',
+              privacyNote: raw.privacyNote || '',
+              accentColor: raw.accentColor || '#e11d48',
+              order: typeof raw.order === 'number' ? raw.order : 0,
+              createdAt: raw.createdAt || new Date().toISOString(),
+              updatedAt: raw.updatedAt || new Date().toISOString(),
+            };
+          })
+          .sort((a, b) => {
+            if (a.order !== b.order) return a.order - b.order;
+            return (b.updatedAt || '').localeCompare(a.updatedAt || '');
+          });
+        if (list.length > 0) {
+          hasFirestoreAppsRef.current = true;
+          setPlayConsoleApps(list);
+        } else {
+          hasFirestoreAppsRef.current = false;
+          setPlayConsoleApps(
+            DEFAULT_PLAY_CONSOLE_APPS.filter(
+              (a) => !dismissedDefaultAppIdsRef.current.has(a.id),
+            ),
+          );
+        }
+      },
+      () => {
+        // Keep current apps list if temporarily offline
       },
     );
     return () => unsub();
@@ -179,6 +283,70 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     await setDoc(doc(db, 'portfolio', 'main'), payload);
     setData(mergePortfolioWithDefaults(payload));
     setSyncSource('firebase');
+  }, []);
+
+  const savePlayConsoleProfile = useCallback(async (next: PlayConsoleProfile) => {
+    const payload = cleanForFirestore({
+      developerName: next.developerName.trim() || DEFAULT_PLAY_CONSOLE_PROFILE.developerName,
+      developerId: (next.developerId || '').trim(),
+      playStoreDevUrl: (next.playStoreDevUrl || '').trim(),
+      tagline: (next.tagline || '').trim(),
+      bio: (next.bio || '').trim(),
+      logoUrl: next.logoUrl || DEFAULT_PLAY_CONSOLE_PROFILE.logoUrl,
+      bannerUrl: next.bannerUrl || DEFAULT_PLAY_CONSOLE_PROFILE.bannerUrl,
+      contactEmail: next.contactEmail.trim() || DEFAULT_PLAY_CONSOLE_PROFILE.contactEmail,
+      websiteUrl: (next.websiteUrl || '').trim(),
+      updatedAt: new Date().toISOString(),
+    });
+    await setDoc(doc(db, 'play_console', 'profile'), payload);
+    setPlayConsoleProfile(payload);
+  }, []);
+
+  const savePlayConsoleApp = useCallback(async (app: PlayConsoleApp) => {
+    const nowIso = new Date().toISOString();
+    const payload = cleanForFirestore({
+      ...app,
+      id: app.id,
+      slug: (app.slug || app.id)
+        .toLowerCase()
+        .replace(/[^a-z0-9-]+/g, '-')
+        .replace(/^-|-$/g, '') || app.id,
+      title: app.title.trim() || 'Untitled App',
+      shortDescription: app.shortDescription.trim(),
+      longDescription: app.longDescription.trim(),
+      category: app.category.trim() || 'Productivity',
+      createdAt: app.createdAt || nowIso,
+      updatedAt: nowIso,
+    });
+    // If Firestore collection hasn't been seeded yet and admin adds another app,
+    // also persist unsaved default apps so they stay visible in Firestore.
+    if (!hasFirestoreAppsRef.current) {
+      const defaultsToSeed = DEFAULT_PLAY_CONSOLE_APPS.filter(
+        (d) => d.id !== payload.id && !dismissedDefaultAppIdsRef.current.has(d.id),
+      );
+      for (const d of defaultsToSeed) {
+        await setDoc(doc(db, 'play_console_apps', d.id), cleanForFirestore(d));
+      }
+    }
+    await setDoc(doc(db, 'play_console_apps', payload.id), payload);
+    hasFirestoreAppsRef.current = true;
+  }, []);
+
+  const updatePlayConsoleAppPhase = useCallback(
+    async (appId: string, phase: PlayAppPhase) => {
+      const existing = playConsoleApps.find((a) => a.id === appId);
+      if (!existing) return;
+      await savePlayConsoleApp({ ...existing, phase });
+    },
+    [playConsoleApps, savePlayConsoleApp],
+  );
+
+  const deletePlayConsoleApp = useCallback(async (appId: string) => {
+    dismissedDefaultAppIdsRef.current.add(appId);
+    await deleteDoc(doc(db, 'play_console_apps', appId));
+    if (!hasFirestoreAppsRef.current) {
+      setPlayConsoleApps((prev) => prev.filter((a) => a.id !== appId));
+    }
   }, []);
 
   const uploadCvRecord = useCallback(
@@ -343,7 +511,13 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       isAdmin,
       cvs,
       cvsLoading,
+      playConsoleProfile,
+      playConsoleApps,
       savePortfolio,
+      savePlayConsoleProfile,
+      savePlayConsoleApp,
+      updatePlayConsoleAppPhase,
+      deletePlayConsoleApp,
       refreshCvs,
       uploadCvRecord,
       setActiveCv,
@@ -360,7 +534,13 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       isAdmin,
       cvs,
       cvsLoading,
+      playConsoleProfile,
+      playConsoleApps,
       savePortfolio,
+      savePlayConsoleProfile,
+      savePlayConsoleApp,
+      updatePlayConsoleAppPhase,
+      deletePlayConsoleApp,
       refreshCvs,
       uploadCvRecord,
       setActiveCv,

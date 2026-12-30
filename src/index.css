@@ -251,6 +251,80 @@ body,
   100% { transform: translateX(120%); }
 }
 
+/* Futuristic SampadyaX Google Play Console Studio Background & Orbs */
+.play-console-bg {
+  background: var(--bg);
+}
+
+.play-console-orb-a {
+  position: absolute;
+  top: -120px;
+  left: -80px;
+  width: 480px;
+  height: 480px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(216, 17, 52, 0.22) 0%, transparent 70%);
+  filter: blur(48px);
+  animation: orbDriftA 14s ease-in-out infinite alternate;
+}
+
+.play-console-orb-b {
+  position: absolute;
+  bottom: -140px;
+  right: -100px;
+  width: 520px;
+  height: 520px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(45, 212, 191, 0.16) 0%, transparent 70%);
+  filter: blur(54px);
+  animation: orbDriftB 16s ease-in-out infinite alternate;
+}
+
+.play-console-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 75% 65% at 50% 25%, black 20%, transparent 100%);
+}
+
+@keyframes orbDriftA {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(45px, 30px, 0) scale(1.1); }
+}
+
+@keyframes orbDriftB {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(-40px, -25px, 0) scale(1.12); }
+}
+
+/* Mobile-App-Launch Expand Transition Veil (3D Desk Phone -> SampadyaX Play Console!) */
+.mobile-app-launch-veil {
+  background:
+    radial-gradient(58% 50% at 50% 45%, rgba(216, 17, 52, 0.28), transparent 72%),
+    rgba(244, 247, 251, 0.94);
+  backdrop-filter: blur(26px) saturate(170%);
+  -webkit-backdrop-filter: blur(26px) saturate(170%);
+}
+
+.dark .mobile-app-launch-veil {
+  background:
+    radial-gradient(58% 50% at 50% 45%, rgba(216, 17, 52, 0.3), transparent 72%),
+    rgba(7, 9, 15, 0.95);
+}
+
+@keyframes mobileAppIconSpring {
+  0% { transform: scale(0.55) translateY(22px); opacity: 0; }
+  60% { transform: scale(1.08) translateY(-3px); opacity: 1; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+
+.mobile-app-icon-spring {
+  animation: mobileAppIconSpring 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 /* Hide native browser scrollbar in Simple View so our floating macOS + iPhone capsule takes over */
 html.simple-custom-scroll,
 html.view-transition-lock,
@@ -301,4 +375,120 @@ html.view-transition-lock body::-webkit-scrollbar {
 
 .cinema-scroll::-webkit-scrollbar-thumb:hover {
   background: var(--accent);
+}
+
+/* ═══ FUTURISTIC PLAY CONSOLE & APP SHOWCASE ANIMATIONS ═══ */
+@keyframes consoleFadeUp {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes consoleScreenSwap {
+  0% {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+    filter: blur(0);
+  }
+}
+
+@keyframes consoleFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes consoleSweep {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+.console-reveal {
+  animation: consoleFadeUp 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.console-screen-swap {
+  animation: consoleScreenSwap 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.console-float-device {
+  animation: consoleFloat 5.6s ease-in-out infinite;
+}
+
+/* Snappy interactive response inside smooth-theme containers */
+.console-snappy,
+.console-snappy::before,
+.console-snappy::after {
+  transition-property: transform, opacity, box-shadow, border-color, background-color, color, filter !important;
+  transition-duration: 260ms !important;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+/* Mouse-tracked futuristic radial spotlight card */
+.futuristic-spotlight-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.futuristic-spotlight-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    420px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(244, 63, 94, 0.16),
+    rgba(45, 212, 191, 0.08) 42%,
+    transparent 70%
+  );
+  transition: opacity 280ms ease;
+  z-index: 1;
+}
+
+.futuristic-spotlight-card:hover::before {
+  opacity: 1;
+}
+
+.futuristic-shimmer-sweep {
+  position: relative;
+  overflow: hidden;
+}
+
+.futuristic-shimmer-sweep::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 45%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.16) 50%,
+    transparent 100%
+  );
+  transform: translateX(-140%) skewX(-18deg);
+}
+
+.futuristic-shimmer-sweep:hover::after {
+  animation: consoleSweep 950ms cubic-bezier(0.22, 1, 0.36, 1);
 }

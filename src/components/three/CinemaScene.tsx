@@ -21,6 +21,7 @@ interface CinemaSceneProps {
   onSelectProjectIndex: (index: number) => void;
   onOpenProjectModal: (project: ProjectItem) => void;
   onOpenAdmin: () => void;
+  onOpenPlayConsole: () => void;
 }
 
 const ISO_CAM_DESKTOP: [number, number, number] = [9.7, 7.1, 9.7];
@@ -441,8 +442,9 @@ export function CinemaScene({
   onSelectProjectIndex,
   onOpenProjectModal,
   onOpenAdmin,
+  onOpenPlayConsole,
 }: CinemaSceneProps) {
-  const { data: portfolio, downloadActiveCv } = usePortfolio();
+  const { data: portfolio, playConsoleProfile, playConsoleApps, downloadActiveCv } = usePortfolio();
   const isLight = theme === 'light';
 
   const [hoveredZone, setHoveredZone] = useState<TheaterZoneId | null>(null);
@@ -454,7 +456,6 @@ export function CinemaScene({
   const [openDesktopFolder, setOpenDesktopFolder] = useState<number | null>(null);
   const [dotaCardOpen, setDotaCardOpen] = useState(false);
   const [liveAppsPhoneOpen, setLiveAppsPhoneOpen] = useState(false);
-  const [liveAppIndex, setLiveAppIndex] = useState(0);
   const [hobbyToast, setHobbyToast] = useState<string | null>(null);
   const hobbyTimerRef = useRef<number | null>(null);
   const [aboutSpread, setAboutSpread] = useState(0);
@@ -550,6 +551,8 @@ export function CinemaScene({
             ) : (
               <TheaterArchitecture
                 portfolio={portfolio}
+                playConsoleProfile={playConsoleProfile}
+                playConsoleApps={playConsoleApps}
                 activeZone={activeZone}
                 focusedZone={focusedZone}
                 activeProjectIndex={activeProjectIndex}
@@ -561,7 +564,6 @@ export function CinemaScene({
                 selectedSkillLogo={selectedSkillLogo}
                 dotaCardOpen={dotaCardOpen}
                 liveAppsPhoneOpen={liveAppsPhoneOpen}
-                liveAppIndex={liveAppIndex}
                 theme={theme}
                 hoveredZone={hoveredZone}
                 onHoverZone={handleHoverZone}
@@ -578,11 +580,10 @@ export function CinemaScene({
                   setLiveAppsPhoneOpen(open);
                   if (open) setDotaCardOpen(false);
                 }}
-                onCycleLiveApp={() =>
-                  setLiveAppIndex((i) =>
-                    portfolio.liveApps.length > 0 ? (i + 1) % portfolio.liveApps.length : 0,
-                  )
-                }
+                onOpenPlayConsole={() => {
+                  setLiveAppsPhoneOpen(false);
+                  onOpenPlayConsole();
+                }}
                 onDownloadCv={() => downloadActiveCv()}
                 onOpenAdmin={onOpenAdmin}
                 onNotifyHobby={handleNotifyHobby}
@@ -676,48 +677,50 @@ export function CinemaScene({
       {/* Playful Micro-Toast, Close Dota 2 Pill & Live Apps 3D Phone Bar */}
       {!focusedZone && (hobbyToast || dotaCardOpen || liveAppsPhoneOpen) && (
         <div className="pointer-events-none fixed inset-x-0 bottom-5 z-20 flex justify-center px-4">
-          <div className="cinema-glass pointer-events-auto flex flex-wrap items-center justify-center gap-2 rounded-full border border-[var(--accent)]/40 px-4 py-2 text-xs font-semibold text-[var(--ink)] shadow-lg backdrop-blur-md">
+          <div
+            onPointerDown={(e) => e.stopPropagation()}
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+            className="cinema-glass pointer-events-auto flex flex-wrap items-center justify-center gap-2 rounded-full border border-[var(--accent)]/40 px-4 py-2 text-xs font-semibold text-[var(--ink)] shadow-lg backdrop-blur-md"
+          >
             {liveAppsPhoneOpen ? (
               <>
-                <span className="inline-flex items-center gap-1.5 text-[var(--accent-ink)]">
-                  <Smartphone className="h-3.5 w-3.5" />
-                  {portfolio.liveApps.length === 0
-                    ? 'Live Apps — Launching Soon'
-                    : portfolio.liveApps[liveAppIndex % portfolio.liveApps.length]?.name}
+                <span className="inline-flex items-center gap-2 text-[var(--ink)]">
+                  <img
+                    src={playConsoleProfile.logoUrl}
+                    alt={playConsoleProfile.developerName}
+                    className="h-5 w-5 rounded-md object-cover ring-1 ring-rose-500/50"
+                  />
+                  <span className="font-bold">{playConsoleProfile.developerName}</span>
+                  <span className="hidden font-mono text-[10px] text-[var(--ink-muted)] sm:inline">
+                    · Google Play Console
+                  </span>
                 </span>
-                {portfolio.liveApps.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setLiveAppIndex((i) => (i + 1) % portfolio.liveApps.length)
-                    }
-                    className="rounded-full border border-[var(--border)] bg-[var(--surface-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink)] cursor-pointer hover:border-[var(--accent)]"
-                  >
-                    Next App ▸
-                  </button>
-                )}
-                {(() => {
-                  const cur = portfolio.liveApps[liveAppIndex % Math.max(1, portfolio.liveApps.length)];
-                  const link = cur?.playStoreUrl || cur?.appStoreUrl || cur?.liveUrl;
-                  return link ? (
-                    <a
-                      href={link}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 rounded-full bg-emerald-500 px-2.5 py-1 text-[11px] font-bold text-slate-950"
-                    >
-                      <span>Open Store</span>
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                  ) : null;
-                })()}
                 <button
                   type="button"
-                  onClick={() => setLiveAppsPhoneOpen(false)}
-                  className="inline-flex items-center gap-1 rounded-full bg-[var(--accent)] px-2.5 py-1 text-[11px] font-semibold text-white dark:text-slate-950 cursor-pointer"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setLiveAppsPhoneOpen(false);
+                    onOpenPlayConsole();
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-rose-600 to-red-600 px-3.5 py-1.5 text-[11px] font-bold text-white shadow-md shadow-rose-600/25 transition-all hover:brightness-110 cursor-pointer"
+                >
+                  <Smartphone className="h-3 w-3" />
+                  <span>Open Profile</span>
+                  <ExternalLink className="h-3 w-3" />
+                </button>
+                <button
+                  type="button"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setLiveAppsPhoneOpen(false);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-subtle)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--ink)] cursor-pointer hover:border-rose-500/50"
                 >
                   <X className="h-3 w-3" />
-                  <span>Close Phone</span>
+                  <span>Close</span>
                 </button>
               </>
             ) : (

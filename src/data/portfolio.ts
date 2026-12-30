@@ -28,6 +28,8 @@ export interface SkillGroup {
   name: string;
   description: string;
   skills: string[];
+  /** Optional custom icon per skill title: built-in icon preset name, emoji/symbol, or image URL / uploaded data URL */
+  skillIcons?: Record<string, string>;
 }
 
 export interface TimelineEntry {
@@ -55,6 +57,140 @@ export interface LiveAppItem {
   liveUrl?: string;
   accentColor?: string;
 }
+
+export type PlayAppPhase = 'live' | 'testing' | 'production';
+
+export interface PlayConsoleProfile {
+  developerName: string;
+  developerId: string;
+  playStoreDevUrl: string;
+  tagline: string;
+  bio: string;
+  logoUrl: string;
+  bannerUrl: string;
+  contactEmail: string;
+  websiteUrl: string;
+  updatedAt?: string;
+}
+
+export interface PlayConsoleApp {
+  id: string;
+  slug: string;
+  title: string;
+  phase: PlayAppPhase;
+  shortDescription: string;
+  longDescription: string;
+  logoUrl: string;
+  bannerUrl: string;
+  screenshots: string[];
+  category: string;
+  platform: string;
+  version: string;
+  packageName: string;
+  contentRating: string;
+  priceLabel: string;
+  features: string[];
+  releaseNotes: string;
+  playStoreUrl: string;
+  appStoreUrl: string;
+  liveUrl: string;
+  privacyNote: string;
+  accentColor: string;
+  order: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const DEFAULT_PLAY_CONSOLE_PROFILE: PlayConsoleProfile = {
+  developerName: 'SampadyaX',
+  developerId: '5195615692170524069',
+  playStoreDevUrl: 'https://play.google.com/store/apps/dev?id=5195615692170524069',
+  tagline: 'Family-Friendly, Problem-Solving Apps Built for Everyday Impact — Free & Non-Commercial',
+  bio: 'SampadyaX is an independent Google Play developer studio led by Sandip Bhandari. We craft clean, reliable, problem-solving mobile applications with zero intention of monetizing users — completely free of vulgar content, discrimination, or invasive tracking.',
+  logoUrl: './images/sampadyax-logo.jpg',
+  bannerUrl: './images/sampadyax-banner.jpg',
+  contactEmail: 'bhandarisandip882@gmail.com',
+  websiteUrl: 'https://sandipbhandari07.com.np/',
+};
+
+export const DEFAULT_PLAY_CONSOLE_APPS: PlayConsoleApp[] = [
+  {
+    id: 'barista-academy',
+    slug: 'barista-academy',
+    title: 'Barista Academy',
+    phase: 'production',
+    shortDescription:
+      'Master barista skills 100% offline: 13 modules, 64 recipes, AI Coach & quizzes.',
+    longDescription: `Learn Coffee. Master Skills — 100% Offline.
+
+Barista Academy is a complete, professional digital coffee training academy designed to take you from complete beginner to confident specialty barista. Study structured modules, brew 64 standardized café recipes, dial in espresso with precision calculators, practice with 105+ exam questions, and chat with a built-in Offline AI Barista Coach — all with zero login, zero ads, and zero internet required.
+
+WHY BARISTA ACADEMY?
+Every lesson, recipe, illustration, calculator, quiz, flashcard, and AI Coach response works anywhere without Wi-Fi or mobile data. Open the app and start learning immediately with no locked content, distraction-free Light & Dark modes, and smooth performance across Android devices.
+
+13 COMPLETE BARISTA TRAINING MODULES
+1. Introduction to Coffee — History, origins, coffee belt, cherry anatomy, processing & third-wave coffee
+2. Coffee Beans & Varieties — Arabica, Robusta, Liberica, Excelsa, grading, defects & storage
+3. Coffee Roasting Science — Light to dark roasts, Maillard reaction, first/second crack & roast curves
+4. Coffee Grinding Mastery — Flat vs conical burrs, micron sizing, calibration, retention & dialing in
+5. Espresso Fundamentals — Machine components, extraction variables, dose, yield, WDT, channeling & crema
+6. Espresso Machines & Equipment — Commercial/home machines plus 12 hands-on equipment guides
+7. Milk Science & Steaming — Proteins, fats, stretching vs texturing, microfoam & oat/soy/almond milk
+8. Latte Art Studio — Step-by-step pour guides for Heart, Rosetta, Tulip, Swan, Stacked Tulip & more
+9. Coffee Menu & 64 Café Recipes — Standardized hot espresso, iced drinks, cold brew, frappés & scalable measurements
+10. Manual Brewing Methods — V60, Chemex, AeroPress, French Press, Moka Pot, Siphon, Turkish & Batch Brew
+11. Coffee Tasting & Sensory Skills — Cupping protocols, aroma, acidity, body & interactive Flavour Wheel
+12. Café Operations & Workflow — Opening/closing routines, hygiene, food safety & customer service
+13. Coffee Water & Extraction Science — Hardness, alkalinity, TDS, extraction yield & troubleshooting
+
+BUILT-IN OFFLINE AI BARISTA COACH
+Have a quick question behind the bar? Ask the built-in Offline AI Coach anything about café recipes, espresso troubleshooting, milk temperatures, equipment, or live brew-ratio math — and receive simple, clear answers paired with helpful visual figures, completely offline.
+
+INTERACTIVE QUIZ ENGINE, TOOLS & LOCAL PROGRESS
+Practice across 15 quiz categories, 5 exam modes, 105+ interactive questions, and 64 spaced-repetition flashcards. Dial in every shot with 7 precision barista tools (Espresso Calculator, Brew Ratio Calculator, Milk Pitching Calculator, Grind Size Guide, Troubleshooting Assistant, Unit Converter, and Multi-Mode Barista Timer) while tracking streaks, 8 achievement badges, study notes, and portable JSON backups locally on your device.`,
+    logoUrl: './images/apps/barista-academy/logo.png',
+    bannerUrl: './images/apps/barista-academy/banner.png',
+    screenshots: [
+      './images/apps/barista-academy/screen-01.png',
+      './images/apps/barista-academy/screen-02.png',
+      './images/apps/barista-academy/screen-03.png',
+      './images/apps/barista-academy/screen-04.png',
+      './images/apps/barista-academy/screen-05.png',
+      './images/apps/barista-academy/screen-06.png',
+    ],
+    category: 'Education',
+    platform: 'Android',
+    version: '1.0.0',
+    packageName: 'com.baristaacademy.barista_academy',
+    contentRating: 'Everyone · Family Friendly',
+    priceLabel: 'Free · Non-Commercial',
+    features: [
+      '100% Offline-First with zero login, zero ads, and zero locked content',
+      '13 structured Barista Training Modules & 27 interactive lessons',
+      '64 standardized hot, iced, cold brew & blended café recipes with scaling',
+      'Built-in Offline AI Barista Coach with visual diagrams & brew-ratio math',
+      '15 quiz categories (105+ questions) across 5 exam modes + 64 flashcards',
+      '7 precision barista tools: Espresso, Brew Ratio & Milk calculators + timers',
+      'Interactive Coffee Troubleshooting Assistant & Grind Size Visual Guide',
+      'Local SQLite progress tracking, 8 achievement badges & JSON backup/restore',
+    ],
+    releaseNotes: `Initial v1.0.0 Production Track build of Barista Academy:
+• 13 complete barista training modules & 27 interactive lessons
+• 64 standardized specialty café recipes with scalable calculators
+• Built-in 100% offline AI Barista Coach with visual figures
+• 15 quiz categories (105+ questions), 5 exam modes & 64 spaced-repetition flashcards
+• 7 precision barista tools (Espresso, Brew Ratio & Milk Calculators, Timers, Grind Guide & Troubleshooting)
+• Clean Light Mode & Dark Mode with local progress tracking & JSON backup/restore`,
+    playStoreUrl: '',
+    appStoreUrl: '',
+    liveUrl: 'https://github.com/sandipbhandari07/barista-academy',
+    privacyNote: '',
+    accentColor: '#c68b59',
+    order: 0,
+    createdAt: '2026-12-30T00:00:00.000Z',
+    updatedAt: '2026-12-30T00:00:00.000Z',
+  },
+];
 
 export interface CvRecord {
   id: string;

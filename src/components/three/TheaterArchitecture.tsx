@@ -3,7 +3,12 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { RoundedBox } from '@react-three/drei';
 import { CINEMA_REELS, type ThemeMode } from '@/config/scene';
-import { type PortfolioData, type TheaterZoneId } from '@/data/portfolio';
+import {
+  type PlayConsoleApp,
+  type PlayConsoleProfile,
+  type PortfolioData,
+  type TheaterZoneId,
+} from '@/data/portfolio';
 import {
   SKILL_LOGO_META,
   createAdminVaultScreenTexture,
@@ -33,6 +38,8 @@ import { GamingCpuTower } from './GamingCpuTower';
 
 interface TheaterArchitectureProps {
   portfolio: PortfolioData;
+  playConsoleProfile: PlayConsoleProfile;
+  playConsoleApps: PlayConsoleApp[];
   activeZone: TheaterZoneId;
   focusedZone: TheaterZoneId | null;
   activeProjectIndex: number;
@@ -44,7 +51,6 @@ interface TheaterArchitectureProps {
   selectedSkillLogo: SkillLogoId | null;
   dotaCardOpen: boolean;
   liveAppsPhoneOpen: boolean;
-  liveAppIndex: number;
   theme: ThemeMode;
   hoveredZone?: TheaterZoneId | null;
   onHoverZone?: (zone: TheaterZoneId | null) => void;
@@ -55,7 +61,7 @@ interface TheaterArchitectureProps {
   onSelectSkillLogo?: (logo: SkillLogoId) => void;
   onToggleDotaCard: (open: boolean) => void;
   onToggleLiveAppsPhone: (open: boolean) => void;
-  onCycleLiveApp: () => void;
+  onOpenPlayConsole: () => void;
   onDownloadCv: () => void;
   onOpenAdmin: () => void;
   onNotifyHobby?: (msg: string) => void;
@@ -92,6 +98,8 @@ const HONOUR_RIBBON_COLORS = ['#dc2626', '#2563eb', '#059669', '#d97706', '#7c3a
 
 export function TheaterArchitecture({
   portfolio,
+  playConsoleProfile,
+  playConsoleApps,
   activeZone,
   focusedZone,
   activeProjectIndex,
@@ -103,7 +111,6 @@ export function TheaterArchitecture({
   selectedSkillLogo,
   dotaCardOpen,
   liveAppsPhoneOpen,
-  liveAppIndex,
   theme,
   hoveredZone = null,
   onHoverZone,
@@ -114,7 +121,7 @@ export function TheaterArchitecture({
   onSelectSkillLogo,
   onToggleDotaCard,
   onToggleLiveAppsPhone,
-  onCycleLiveApp,
+  onOpenPlayConsole,
   onDownloadCv,
   onOpenAdmin,
   onNotifyHobby,
@@ -445,10 +452,13 @@ export function TheaterArchitecture({
   }, [portfolio.profile.photoUrl]);
 
   const resumeTex = useMemo(() => createResumeTexture(portfolio), [portfolio]);
-  const codeTex = useMemo(() => createCodeScreenTexture(skillGroupIndex), [skillGroupIndex]);
+  const codeTex = useMemo(
+    () => createCodeScreenTexture(skillGroupIndex, portfolio.skillGroups),
+    [skillGroupIndex, portfolio.skillGroups],
+  );
   const mobileTex = useMemo(
-    () => createMobileAppTexture(portfolio.liveApps, liveAppIndex),
-    [portfolio.liveApps, liveAppIndex],
+    () => createMobileAppTexture(playConsoleProfile, playConsoleApps),
+    [playConsoleProfile, playConsoleApps],
   );
   const adminVaultTex = useMemo(() => createAdminVaultScreenTexture(), []);
   const projectCardTex = useMemo(
@@ -500,8 +510,8 @@ export function TheaterArchitecture({
     [emailCopied, portfolio],
   );
   const skillMatrixTex = useMemo(
-    () => createSkillMatrixTexture(skillGroupIndex, selectedSkillLogo, isLight),
-    [skillGroupIndex, selectedSkillLogo, isLight],
+    () => createSkillMatrixTexture(skillGroupIndex, selectedSkillLogo, isLight, portfolio.skillGroups),
+    [skillGroupIndex, selectedSkillLogo, isLight, portfolio.skillGroups],
   );
 
   const workSignTex = useMemo(() => createShelfLabelTexture('WORK EXP & INTERNSHIPS'), []);
@@ -2039,7 +2049,7 @@ export function TheaterArchitecture({
             </group>
           </group>
 
-          {/* 📱 3D Desk Smartphone — Interactive LIVE PUBLISHED APPS Showcase (instead of Skills!) */}
+          {/* 📱 3D Desk Smartphone — Interactive SampadyaX Google Play Console Profile Showcase! */}
           <group
             position={[-1.92, 1.38, -0.02]}
             rotation={[0, Math.PI / 2 - 0.52, 0]}
@@ -2053,12 +2063,7 @@ export function TheaterArchitecture({
             }}
             onClick={(e) => {
               e.stopPropagation();
-              if (liveAppsPhoneOpen) {
-                if (portfolio.liveApps.length > 1) onCycleLiveApp();
-                else onToggleLiveAppsPhone(false);
-              } else {
-                onToggleLiveAppsPhone(true);
-              }
+              onToggleLiveAppsPhone(!liveAppsPhoneOpen);
             }}
           >
             <RoundedBox args={[0.14, 0.02, 0.16]} radius={0.006} position={[0, 0.01, 0]} castShadow>
@@ -2075,16 +2080,25 @@ export function TheaterArchitecture({
             </group>
           </group>
 
-          {/* Enlarged Floating 3D Smartphone when clicked — Displays Published Live Apps clearly! */}
+          {/* Enlarged Floating 3D Smartphone — Click profile screen to launch SampadyaX Play Console page with smooth mobile app transition! */}
           <group
             ref={livePhonePopupRef}
             position={[-1.18, 1.55, 0.44]}
             rotation={[0, Math.PI / 4 + 0.08, 0]}
             scale={[0.001, 0.001, 0.001]}
             visible={false}
+            onPointerOver={(e) => {
+              e.stopPropagation();
+              document.body.style.cursor = 'pointer';
+            }}
+            onPointerOut={(e) => {
+              e.stopPropagation();
+              document.body.style.cursor = 'auto';
+            }}
             onClick={(e) => {
               e.stopPropagation();
-              if (portfolio.liveApps.length > 1) onCycleLiveApp();
+              onToggleLiveAppsPhone(false);
+              onOpenPlayConsole();
             }}
           >
             <RoundedBox args={[0.88, 1.56, 0.065]} radius={0.065} smoothness={4} castShadow>

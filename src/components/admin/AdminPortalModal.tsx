@@ -4,6 +4,7 @@ import {
   Briefcase,
   CheckCircle2,
   Cloud,
+  Cpu,
   Download,
   Eye,
   FileText,
@@ -21,11 +22,12 @@ import {
 import { usePortfolio } from '@/context/PortfolioContext';
 import type {
   CvRecord,
-  LiveAppItem,
   PortfolioData,
   ProjectItem,
   TimelineEntry,
 } from '@/data/portfolio';
+import { AdminPlayConsoleTab } from './AdminPlayConsoleTab';
+import { AdminSkillsTab } from './AdminSkillsTab';
 
 interface AdminPortalModalProps {
   onClose: () => void;
@@ -34,7 +36,8 @@ interface AdminPortalModalProps {
 type AdminTab =
   | 'cv'
   | 'profile'
-  | 'live-apps'
+  | 'skills'
+  | 'play-console'
   | 'projects'
   | 'experience'
   | 'education'
@@ -98,6 +101,7 @@ export function AdminPortalModal({ onClose }: AdminPortalModalProps) {
     user,
     cvs,
     cvsLoading,
+    playConsoleApps,
     savePortfolio,
     uploadCvRecord,
     setActiveCv,
@@ -278,24 +282,6 @@ export function AdminPortalModal({ onClose }: AdminPortalModalProps) {
     setDraft((prev) => ({ ...prev, projects: [next, ...prev.projects] }));
   };
 
-  // Helper updaters for Live Apps
-  const addLiveApp = () => {
-    const next: LiveAppItem = {
-      id: makeId('app'),
-      name: 'My Published App',
-      tagline: 'Smart mobile experience built with Flutter',
-      description: 'Available live on Play Store / App Store with real-time features.',
-      platform: 'Android',
-      status: 'Live',
-      version: 'v1.0.0',
-      playStoreUrl: '',
-      appStoreUrl: '',
-      liveUrl: '',
-      accentColor: '#2dd4bf',
-    };
-    setDraft((prev) => ({ ...prev, liveApps: [next, ...prev.liveApps] }));
-  };
-
   const workItems = draft.timeline.filter((t) => t.kind === 'Work' || t.kind === 'Internship');
   const eduItems = draft.timeline.filter((t) => t.kind === 'Education');
   const honourItems = draft.timeline.filter((t) => t.kind === 'Certification' || t.kind === 'Achievement');
@@ -303,7 +289,8 @@ export function AdminPortalModal({ onClose }: AdminPortalModalProps) {
   const navItems: Array<{ id: AdminTab; label: string; icon: typeof FileText; count?: number }> = [
     { id: 'cv', label: 'CV Archive', icon: FileText, count: cvs.length },
     { id: 'profile', label: 'Profile & Contact', icon: User },
-    { id: 'live-apps', label: 'Live Apps', icon: Smartphone, count: draft.liveApps.length },
+    { id: 'skills', label: 'Technical Skills', icon: Cpu, count: draft.skillGroups.length },
+    { id: 'play-console', label: 'Play Console', icon: Smartphone, count: playConsoleApps.length },
     { id: 'projects', label: 'Projects', icon: FolderKanban, count: draft.projects.length },
     { id: 'experience', label: 'Experience', icon: Briefcase, count: workItems.length },
     { id: 'education', label: 'Education', icon: GraduationCap, count: eduItems.length },
@@ -866,211 +853,8 @@ export function AdminPortalModal({ onClose }: AdminPortalModalProps) {
               </div>
             )}
 
-            {/* 3. LIVE PUBLISHED APPS (Shows BEFORE 03·Projects in Simple View + ON 3D Desk Phone!) */}
-            {tab === 'live-apps' && (
-              <div className="space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h3 className="font-[var(--font-display)] text-lg font-bold text-white">
-                      Live Published Apps
-                    </h3>
-                    <p className="text-xs text-slate-400">
-                      Add your published apps whenever ready! They appear right <strong>before 03 · Projects</strong> in Simple View and interactively on the <strong>3D Desk Smartphone</strong>.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={addLiveApp}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-teal-400 px-3.5 py-2 text-xs font-bold text-slate-950 hover:opacity-95 cursor-pointer"
-                  >
-                    <Plus className="h-4 w-4" />
-                    <span>Add Live App</span>
-                  </button>
-                </div>
-
-                {draft.liveApps.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-white/15 bg-slate-950/40 p-8 text-center">
-                    <Smartphone className="mx-auto h-8 w-8 text-teal-400/70" />
-                    <p className="mt-2 text-sm font-semibold text-white">No Live Apps Published Yet</p>
-                    <p className="mt-1 text-xs text-slate-400">
-                      When empty, the Live Apps section stays cleanly hidden in Simple View and the 3D Desk Phone displays a sleek "Launching Soon" screen.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    {draft.liveApps.map((appItem, idx) => (
-                      <div
-                        key={appItem.id}
-                        className="rounded-2xl border border-white/10 bg-slate-950/60 p-4 space-y-3"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-xs font-bold text-teal-300">
-                            APP #0{idx + 1}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setDraft((p) => ({
-                                ...p,
-                                liveApps: p.liveApps.filter((a) => a.id !== appItem.id),
-                              }))
-                            }
-                            className="rounded-lg bg-rose-500/10 p-1.5 text-rose-300 hover:bg-rose-500/20 cursor-pointer"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-
-                        <div className="grid gap-3 sm:grid-cols-3">
-                          <input
-                            type="text"
-                            value={appItem.name}
-                            onChange={(e) =>
-                              setDraft((p) => ({
-                                ...p,
-                                liveApps: p.liveApps.map((a) =>
-                                  a.id === appItem.id ? { ...a, name: e.target.value } : a,
-                                ),
-                              }))
-                            }
-                            placeholder="App Name"
-                            className="h-9 rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white"
-                          />
-                          <select
-                            value={appItem.platform}
-                            onChange={(e) =>
-                              setDraft((p) => ({
-                                ...p,
-                                liveApps: p.liveApps.map((a) =>
-                                  a.id === appItem.id
-                                    ? { ...a, platform: e.target.value as LiveAppItem['platform'] }
-                                    : a,
-                                ),
-                              }))
-                            }
-                            className="h-9 rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white"
-                          >
-                            <option value="Android">Android</option>
-                            <option value="iOS">iOS</option>
-                            <option value="Android & iOS">Android &amp; iOS</option>
-                            <option value="Web">Web</option>
-                          </select>
-                          <select
-                            value={appItem.status}
-                            onChange={(e) =>
-                              setDraft((p) => ({
-                                ...p,
-                                liveApps: p.liveApps.map((a) =>
-                                  a.id === appItem.id
-                                    ? { ...a, status: e.target.value as LiveAppItem['status'] }
-                                    : a,
-                                ),
-                              }))
-                            }
-                            className="h-9 rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white"
-                          >
-                            <option value="Live">Live</option>
-                            <option value="Beta">Beta</option>
-                            <option value="Coming Soon">Coming Soon</option>
-                          </select>
-                        </div>
-
-                        <div className="grid gap-3 sm:grid-cols-2">
-                          <input
-                            type="text"
-                            value={appItem.tagline}
-                            onChange={(e) =>
-                              setDraft((p) => ({
-                                ...p,
-                                liveApps: p.liveApps.map((a) =>
-                                  a.id === appItem.id ? { ...a, tagline: e.target.value } : a,
-                                ),
-                              }))
-                            }
-                            placeholder="Short tagline"
-                            className="h-9 rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white"
-                          />
-                          <input
-                            type="text"
-                            value={appItem.version || ''}
-                            onChange={(e) =>
-                              setDraft((p) => ({
-                                ...p,
-                                liveApps: p.liveApps.map((a) =>
-                                  a.id === appItem.id ? { ...a, version: e.target.value } : a,
-                                ),
-                              }))
-                            }
-                            placeholder="Version (e.g., v1.0.0)"
-                            className="h-9 rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white"
-                          />
-                        </div>
-
-                        <textarea
-                          rows={2}
-                          value={appItem.description}
-                          onChange={(e) =>
-                            setDraft((p) => ({
-                              ...p,
-                              liveApps: p.liveApps.map((a) =>
-                                a.id === appItem.id ? { ...a, description: e.target.value } : a,
-                              ),
-                            }))
-                          }
-                          placeholder="Short description"
-                          className="w-full rounded-xl border border-white/10 bg-slate-900 p-2.5 text-xs text-white"
-                        />
-
-                        <div className="grid gap-3 sm:grid-cols-3">
-                          <input
-                            type="url"
-                            value={appItem.playStoreUrl || ''}
-                            onChange={(e) =>
-                              setDraft((p) => ({
-                                ...p,
-                                liveApps: p.liveApps.map((a) =>
-                                  a.id === appItem.id ? { ...a, playStoreUrl: e.target.value } : a,
-                                ),
-                              }))
-                            }
-                            placeholder="Play Store URL"
-                            className="h-9 rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white"
-                          />
-                          <input
-                            type="url"
-                            value={appItem.appStoreUrl || ''}
-                            onChange={(e) =>
-                              setDraft((p) => ({
-                                ...p,
-                                liveApps: p.liveApps.map((a) =>
-                                  a.id === appItem.id ? { ...a, appStoreUrl: e.target.value } : a,
-                                ),
-                              }))
-                            }
-                            placeholder="App Store URL"
-                            className="h-9 rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white"
-                          />
-                          <input
-                            type="url"
-                            value={appItem.liveUrl || ''}
-                            onChange={(e) =>
-                              setDraft((p) => ({
-                                ...p,
-                                liveApps: p.liveApps.map((a) =>
-                                  a.id === appItem.id ? { ...a, liveUrl: e.target.value } : a,
-                                ),
-                              }))
-                            }
-                            placeholder="Website / APK URL"
-                            className="h-9 rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white"
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
+            {/* 3. GOOGLE PLAY CONSOLE MANAGER (SampadyaX Profile + Multiple Apps with Phases & Full Store Assets!) */}
+            {tab === 'play-console' && <AdminPlayConsoleTab onToast={showToast} />}
 
             {/* 4. PROJECTS CRUD */}
             {tab === 'projects' && (
@@ -1624,6 +1408,17 @@ export function AdminPortalModal({ onClose }: AdminPortalModalProps) {
                   ))}
                 </div>
               </div>
+            )}
+
+            {/* TECHNICAL SKILLS & SUBTITLES MANAGER (WITH ICON + TITLE OPTIONS) */}
+            {tab === 'skills' && (
+              <AdminSkillsTab
+                skillGroups={draft.skillGroups}
+                onChange={(nextGroups) =>
+                  setDraft((prev) => ({ ...prev, skillGroups: nextGroups }))
+                }
+                onToast={showToast}
+              />
             )}
           </div>
         </div>

@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { isSignInWithEmailLink } from 'firebase/auth';
 import { CINEMA_REELS, type ThemeMode } from '@/config/scene';
-import { type ProjectItem, type TheaterZoneId } from '@/data/portfolio';
+import { type PlayConsoleApp, type ProjectItem, type TheaterZoneId } from '@/data/portfolio';
 import { PortfolioProvider, usePortfolio } from '@/context/PortfolioContext';
 import { auth } from '@/lib/firebase';
 import { iuMusicPlayer } from '@/lib/iuMusicPlayer';
@@ -20,6 +20,42 @@ import { SimpleReaderView } from '@/components/hud/SimpleReaderView';
 import { MacIosScrollbar } from '@/components/hud/MacIosScrollbar';
 import { AdminAuthGate } from '@/components/admin/AdminAuthGate';
 import { AdminPortalModal } from '@/components/admin/AdminPortalModal';
+import { PlayConsolePage } from '@/components/playconsole/PlayConsolePage';
+import { PlayAppDetailPage } from '@/components/playconsole/PlayAppDetailPage';
+import { PrivacyPolicyPage } from '@/components/playconsole/PrivacyPolicyPage';
+
+type AppRoute =
+  | { page: 'portfolio' }
+  | { page: 'play-console' }
+  | { page: 'play-app'; slug: string }
+  | { page: 'play-privacy' };
+
+function parseHashRoute(): AppRoute {
+  if (typeof window === 'undefined') return { page: 'portfolio' };
+  const raw = window.location.hash.replace(/^#\/?/, '').trim();
+  if (!raw) return { page: 'portfolio' };
+  const parts = raw.split('/').filter(Boolean);
+  if (parts[0] === 'play-console') {
+    if (parts[1] === 'app' && parts[2]) {
+      return { page: 'play-app', slug: decodeURIComponent(parts[2]) };
+    }
+    if (parts[1] === 'privacy') {
+      return { page: 'play-privacy' };
+    }
+    return { page: 'play-console' };
+  }
+  if (parts[0] === 'privacy-policy') {
+    return { page: 'play-privacy' };
+  }
+  return { page: 'portfolio' };
+}
+
+function routeToHash(route: AppRoute): string {
+  if (route.page === 'play-console') return '#/play-console';
+  if (route.page === 'play-app') return `#/play-console/app/${encodeURIComponent(route.slug)}`;
+  if (route.page === 'play-privacy') return '#/play-console/privacy';
+  return '';
+}
 
 function getInitialTheme(): ThemeMode {
   if (typeof window === 'undefined') return 'dark';
@@ -28,7 +64,21 @@ function getInitialTheme(): ThemeMode {
 }
 
 function PortfolioAppShell() {
-  const { data: portfolio, isAdmin, downloadActiveCv } = usePortfolio();
+  const {
+    data: portfolio,
+    playConsoleProfile,
+    playConsoleApps,
+    isAdmin,
+    downloadActiveCv,
+  } = usePortfolio();
+
+  const [route, setRoute] = useState<AppRoute>(() => parseHashRoute());
+  const [appLaunchVeil, setAppLaunchVeil] = useState<{
+    active: boolean;
+    label: string;
+    subtitle: string;
+  }>({ active: false, label: '', subtitle: '' });
+  const appLaunchTimersRef = useRef<number[]>([]);
 
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
   const [activeZone, setActiveZone] = useState<TheaterZoneId>('lobby');
@@ -60,8 +110,17 @@ function PortfolioAppShell() {
   const loadBarFillRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    const onHashChange = () => {
+      setRoute(parseHashRoute());
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  useEffect(() => {
     const root = document.documentElement;
-    if (viewTransition.active) {
+    if (viewTransition.active || appLaunchVeil.active) {
       root.classList.add('view-transition-lock');
     } else {
       root.classList.remove('view-transition-lock');
@@ -69,15 +128,73 @@ function PortfolioAppShell() {
     return () => {
       root.classList.remove('view-transition-lock');
     };
-  }, [viewTransition.active]);
+  }, [viewTransition.active, appLaunchVeil.active]);
 
   useEffect(() => {
     return () => {
       transitionTimersRef.current.forEach((id) => window.clearTimeout(id));
+      appLaunchTimersRef.current.forEach((id) => window.clearTimeout(id));
       if (loadRafRef.current !== null) cancelAnimationFrame(loadRafRef.current);
       document.documentElement.classList.remove('view-transition-lock');
     };
   }, []);
+
+  // Fancy Mobile-App-Launch Portal Transition for opening/closing SampadyaX Google Play Console pages!
+  const navigatePlayRoute = useCallback(
+    (next: AppRoute, options?: { animated?: boolean; label?: string; subtitle?: string }) => {
+      appLaunchTimersRef.current.forEach((id) => window.clearTimeout(id));
+      appLaunchTimersRef.current = [];
+
+      const applyRoute = () => {
+        const nextHash = routeToHash(next);
+        if (nextHash) {
+          if (window.location.hash !== nextHash) {
+            window.history.pushState(null, '', nextHash);
+          }
+        } else if (window.location.hash) {
+          window.history.pushState(null, '', `${window.location.pathname}${window.location.search}`);
+        }
+        setRoute(next);
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      };
+
+      if (!options?.animated) {
+        if (next.page !== 'portfolio') iuMusicPlayer.stop();
+        applyRoute();
+        return;
+      }
+
+      document.documentElement.classList.add('view-transition-lock');
+      iuMusicPlayer.stop();
+      setAppLaunchVeil({
+        active: true,
+        label:
+          options.label ||
+          (next.page === 'portfolio'
+            ? 'Returning to Portfolio'
+            : `Launching ${playConsoleProfile.developerName}`),
+        subtitle:
+          options.subtitle ||
+          (next.page === 'portfolio'
+            ? 'Restoring your studio view…'
+            : 'Opening Google Play Console Studio…'),
+      });
+
+      const swapDelay = 340;
+      const revealDelay = next.page === 'portfolio' && !readerMode ? 1450 : 860;
+
+      const tSwap = window.setTimeout(() => {
+        applyRoute();
+      }, swapDelay);
+
+      const tReveal = window.setTimeout(() => {
+        setAppLaunchVeil((prev) => ({ ...prev, active: false }));
+      }, revealDelay);
+
+      appLaunchTimersRef.current.push(tSwap, tReveal);
+    },
+    [playConsoleProfile.developerName, readerMode],
+  );
 
   const switchViewMode = useCallback(
     (nextReader: boolean) => {
@@ -166,10 +283,15 @@ function PortfolioAppShell() {
   }, [theme]);
 
   // Track scroll depth in Simple View for iPhone-style translucent glassy header bar
-  // Also guarantee IU 3D-room music immediately stops & native scrollbar stays hidden in Simple View!
+  // Also guarantee IU 3D-room music immediately stops & native scrollbar stays hidden across Simple View & Play Console routes!
   useEffect(() => {
     const root = document.documentElement;
-    if (!readerMode) {
+    const isScrollPage =
+      route.page === 'play-console' ||
+      route.page === 'play-app' ||
+      route.page === 'play-privacy' ||
+      (route.page === 'portfolio' && readerMode);
+    if (!isScrollPage) {
       root.classList.remove('simple-custom-scroll');
       setScrolledSimple(false);
       return;
@@ -182,7 +304,7 @@ function PortfolioAppShell() {
     return () => {
       window.removeEventListener('scroll', onScroll);
     };
-  }, [readerMode]);
+  }, [readerMode, route.page]);
 
   const stepReel = useCallback((direction: 1 | -1) => {
     setActiveZone((prev) => {
@@ -196,7 +318,7 @@ function PortfolioAppShell() {
 
   // Keyboard shortcuts: Escape (back to full room / close modals), Arrows / 1-6 (focus 3D objects)
   useEffect(() => {
-    if (readerMode || modalProject || adminOpen) return;
+    if (route.page !== 'portfolio' || readerMode || modalProject || adminOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
@@ -241,133 +363,284 @@ function PortfolioAppShell() {
   }, [readerMode]);
 
   const veilVisible = viewTransition.active;
+  const anyOverlayActive = veilVisible || appLaunchVeil.active;
+
+  const toggleTheme = useCallback(
+    () => setTheme((t) => (t === 'dark' ? 'light' : 'dark')),
+    [],
+  );
+
+  const openPlayConsoleAnimated = useCallback(
+    () =>
+      navigatePlayRoute(
+        { page: 'play-console' },
+        {
+          animated: true,
+          label: `Launching ${playConsoleProfile.developerName}`,
+          subtitle: 'Opening Google Play Console Studio…',
+        },
+      ),
+    [navigatePlayRoute, playConsoleProfile.developerName],
+  );
+
+  const openPlayAppAnimated = useCallback(
+    (app: PlayConsoleApp) =>
+      navigatePlayRoute(
+        { page: 'play-app', slug: app.slug },
+        {
+          animated: true,
+          label: app.title,
+          subtitle: `Loading ${playConsoleProfile.developerName} App Showcase…`,
+        },
+      ),
+    [navigatePlayRoute, playConsoleProfile.developerName],
+  );
+
+  const activePlayApp =
+    route.page === 'play-app'
+      ? playConsoleApps.find((a) => a.slug === route.slug || a.id === route.slug) || null
+      : null;
 
   return (
     <div
       className={`relative min-h-screen w-full overflow-x-hidden bg-[var(--bg)] text-[var(--ink)] transition-colors duration-[1400ms] ease-out ${
-        veilVisible ? 'h-screen overflow-hidden' : ''
+        anyOverlayActive ? 'h-screen overflow-hidden' : ''
       }`}
     >
-      {/* Top Bar — Floating minimal pills in 3D View; iPhone-style translucent glass bar when scrolling in Simple View (zero border flash!) */}
-      <header
-        className={`ios-glass-header fixed inset-x-0 top-0 z-30 ${
-          readerMode
-            ? scrolledSimple
-              ? 'is-scrolled py-2.5 px-3 sm:px-4'
-              : 'py-3 px-3 sm:p-4'
-            : 'pointer-events-none p-3 sm:p-4'
-        }`}
-      >
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2">
-          {/* Brand Pill — SB + Sandip Bhandari only; smoothly resets view without reloading page */}
-          <button
-            type="button"
-            onClick={handleBrandReset}
-            title={readerMode ? 'Smoothly scroll to top' : 'Smoothly reset back to default room view'}
-            className="cinema-glass pointer-events-auto flex min-w-0 items-center gap-2 rounded-xl px-2.5 py-1.5 text-left transition-colors hover:border-[var(--accent)] cursor-pointer sm:gap-2.5 sm:px-3.5 sm:py-2"
-          >
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] font-mono text-xs font-bold text-[var(--accent-ink)]">
-              SB
-            </span>
-            <p className="truncate font-[var(--font-display)] text-xs font-bold text-[var(--ink)] sm:text-sm">
-              {portfolio.profile.name}
-            </p>
-          </button>
-
-          {/* Clean Futuristic Toggles (Admin Portal is accessible ONLY inside the 3D Studio View!) */}
-          <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
-            {/* Dark / Light Mode Toggle */}
-            <button
-              type="button"
-              onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-              title={
-                theme === 'dark'
-                  ? 'Switch to Light Mode (Open Curtains & Turn Off Lamp)'
-                  : 'Switch to Dark Mode (Close Curtains & Turn On Lamp)'
-              }
-              aria-label="Toggle dark and light mode"
-              className="cinema-glass inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-medium text-[var(--ink)] transition-colors hover:border-[var(--accent)] cursor-pointer"
-            >
-              {theme === 'dark' ? (
-                <>
-                  <Sun className="h-3.5 w-3.5 text-amber-400" />
-                  <span className="hidden lg:inline">Light</span>
-                </>
-              ) : (
-                <>
-                  <Moon className="h-3.5 w-3.5 text-slate-700" />
-                  <span className="hidden lg:inline">Dark</span>
-                </>
-              )}
-            </button>
-
-            {/* 3D Studio vs Simple Scroll Page Toggle (triggers silky portal transition!) */}
-            <button
-              type="button"
-              onClick={() => switchViewMode(!readerMode)}
-              className="cinema-glass inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-medium text-[var(--ink)] transition-colors hover:border-[var(--accent)] cursor-pointer"
-            >
-              {readerMode ? (
-                <>
-                  <Box className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
-                  <span>3D View</span>
-                </>
-              ) : (
-                <>
-                  <BookOpen className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
-                  <span className="hidden md:inline">Simple View</span>
-                </>
-              )}
-            </button>
-
-            {/* Active CV Download Button (always downloads the Active CV set in Admin Portal!) */}
-            <button
-              type="button"
-              onClick={() => downloadActiveCv()}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[var(--amber-bg)] px-3.5 text-xs font-semibold text-white dark:text-slate-950 shadow-sm transition-opacity hover:opacity-90 cursor-pointer"
-            >
-              <Download className="h-3.5 w-3.5" />
-              <span>CV</span>
-              <span className="hidden sm:inline">PDF</span>
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* Main Experience — always mounted at full viewport size (no transformed wrapper) so WebGL renders at full resolution behind the loading veil! */}
-      {readerMode ? (
-        <SimpleReaderView
+      {/* ═══ ROUTE A: SAMPADYAX GOOGLE PLAY CONSOLE DEVELOPER WEBSITE ═══ */}
+      {route.page === 'play-console' && (
+        <PlayConsolePage
           theme={theme}
-          onOpenProject={(p) => setModalProject(p)}
-          onSwitchTo3D={() => switchViewMode(false)}
+          onToggleTheme={toggleTheme}
+          onBackToPortfolio={() =>
+            navigatePlayRoute({ page: 'portfolio' }, { animated: true })
+          }
+          onOpenAppDetail={(app) =>
+            navigatePlayRoute({ page: 'play-app', slug: app.slug })
+          }
+          onOpenPrivacyPolicy={() =>
+            navigatePlayRoute({ page: 'play-privacy' })
+          }
         />
-      ) : (
-        <SceneErrorBoundary
-          fallback={
+      )}
+
+      {/* ═══ ROUTE B: FULL APP DETAILS SHOWCASE PAGE ═══ */}
+      {route.page === 'play-app' &&
+        (activePlayApp ? (
+          <PlayAppDetailPage
+            app={activePlayApp}
+            theme={theme}
+            onToggleTheme={toggleTheme}
+            onBackToConsole={() => navigatePlayRoute({ page: 'play-console' })}
+          />
+        ) : (
+          <PlayConsolePage
+            theme={theme}
+            onToggleTheme={toggleTheme}
+            onBackToPortfolio={() =>
+              navigatePlayRoute({ page: 'portfolio' }, { animated: true })
+            }
+            onOpenAppDetail={(app) =>
+              navigatePlayRoute({ page: 'play-app', slug: app.slug })
+            }
+            onOpenPrivacyPolicy={() =>
+              navigatePlayRoute({ page: 'play-privacy' })
+            }
+          />
+        ))}
+
+      {/* ═══ ROUTE C: OFFICIAL FAMILY-FRIENDLY PRIVACY POLICY PAGE ═══ */}
+      {route.page === 'play-privacy' && (
+        <PrivacyPolicyPage
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          onBackToConsole={() => navigatePlayRoute({ page: 'play-console' })}
+        />
+      )}
+
+      {/* ═══ ROUTE D: MAIN PORTFOLIO (3D STUDIO & SIMPLE VIEW) ═══ */}
+      {route.page === 'portfolio' && (
+        <>
+          {/* Top Bar — Floating minimal pills in 3D View; aligned to Simple View body width (max-w-5xl) when in Simple View! */}
+          <header
+            className={`ios-glass-header fixed inset-x-0 top-0 z-30 ${
+              readerMode
+                ? scrolledSimple
+                  ? 'is-scrolled py-2.5'
+                  : 'py-3'
+                : 'pointer-events-none p-3 sm:p-4'
+            }`}
+          >
+            <div
+              className={
+                readerMode
+                  ? 'mx-auto flex max-w-5xl items-center justify-between gap-2 px-4 sm:px-6 lg:px-8'
+                  : 'mx-auto flex max-w-7xl items-center justify-between gap-2'
+              }
+            >
+              {/* Brand Pill — SB + Sandip Bhandari only; smoothly resets view without reloading page */}
+              <button
+                type="button"
+                onClick={handleBrandReset}
+                title={
+                  readerMode
+                    ? 'Smoothly scroll to top'
+                    : 'Smoothly reset back to default room view'
+                }
+                className="cinema-glass pointer-events-auto flex min-w-0 items-center gap-2 rounded-xl px-2.5 py-1.5 text-left transition-colors hover:border-[var(--accent)] cursor-pointer sm:gap-2.5 sm:px-3.5 sm:py-2"
+              >
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] font-mono text-xs font-bold text-[var(--accent-ink)]">
+                  SB
+                </span>
+                <p className="truncate font-[var(--font-display)] text-xs font-bold text-[var(--ink)] sm:text-sm">
+                  {portfolio.profile.name}
+                </p>
+              </button>
+
+              {/* Clean Futuristic Toggles (Admin Portal is accessible ONLY inside the 3D Studio View!) */}
+              <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
+                {/* Dark / Light Mode Toggle */}
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  title={
+                    theme === 'dark'
+                      ? 'Switch to Light Mode (Open Curtains & Turn Off Lamp)'
+                      : 'Switch to Dark Mode (Close Curtains & Turn On Lamp)'
+                  }
+                  aria-label="Toggle dark and light mode"
+                  className="cinema-glass inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-medium text-[var(--ink)] transition-colors hover:border-[var(--accent)] cursor-pointer"
+                >
+                  {theme === 'dark' ? (
+                    <>
+                      <Sun className="h-3.5 w-3.5 text-amber-400" />
+                      <span className="hidden lg:inline">Light</span>
+                    </>
+                  ) : (
+                    <>
+                      <Moon className="h-3.5 w-3.5 text-slate-700" />
+                      <span className="hidden lg:inline">Dark</span>
+                    </>
+                  )}
+                </button>
+
+                {/* 3D Studio vs Simple Scroll Page Toggle (triggers silky portal transition!) */}
+                <button
+                  type="button"
+                  onClick={() => switchViewMode(!readerMode)}
+                  className="cinema-glass inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-medium text-[var(--ink)] transition-colors hover:border-[var(--accent)] cursor-pointer"
+                >
+                  {readerMode ? (
+                    <>
+                      <Box className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
+                      <span>3D View</span>
+                    </>
+                  ) : (
+                    <>
+                      <BookOpen className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
+                      <span className="hidden md:inline">Simple View</span>
+                    </>
+                  )}
+                </button>
+
+                {/* Active CV Download Button (always downloads the Active CV set in Admin Portal!) */}
+                <button
+                  type="button"
+                  onClick={() => downloadActiveCv()}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[var(--amber-bg)] px-3.5 text-xs font-semibold text-white dark:text-slate-950 shadow-sm transition-opacity hover:opacity-90 cursor-pointer"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>CV</span>
+                  <span className="hidden sm:inline">PDF</span>
+                </button>
+              </div>
+            </div>
+          </header>
+
+          {/* Main Experience — always mounted at full viewport size (no transformed wrapper) so WebGL renders at full resolution behind the loading veil! */}
+          {readerMode ? (
             <SimpleReaderView
               theme={theme}
               onOpenProject={(p) => setModalProject(p)}
-              onSwitchTo3D={() => window.location.reload()}
+              onSwitchTo3D={() => switchViewMode(false)}
+              onOpenPlayConsole={openPlayConsoleAnimated}
+              onOpenPlayApp={openPlayAppAnimated}
             />
-          }
-        >
-          <CinemaScene
-            activeZone={activeZone}
-            focusedZone={focusedZone}
-            activeProject={activeProject}
-            activeProjectIndex={safeProjectIndex}
-            resetNonce={resetNonce}
-            theme={theme}
-            onSelectObject={handleSelectRoomObject}
-            onSelectProjectIndex={setProjectIndex}
-            onOpenProjectModal={(p) => setModalProject(p)}
-            onOpenAdmin={() => setAdminOpen(true)}
-          />
-        </SceneErrorBoundary>
+          ) : (
+            <SceneErrorBoundary
+              fallback={
+                <SimpleReaderView
+                  theme={theme}
+                  onOpenProject={(p) => setModalProject(p)}
+                  onSwitchTo3D={() => window.location.reload()}
+                  onOpenPlayConsole={openPlayConsoleAnimated}
+                  onOpenPlayApp={openPlayAppAnimated}
+                />
+              }
+            >
+              <CinemaScene
+                activeZone={activeZone}
+                focusedZone={focusedZone}
+                activeProject={activeProject}
+                activeProjectIndex={safeProjectIndex}
+                resetNonce={resetNonce}
+                theme={theme}
+                onSelectObject={handleSelectRoomObject}
+                onSelectProjectIndex={setProjectIndex}
+                onOpenProjectModal={(p) => setModalProject(p)}
+                onOpenAdmin={() => setAdminOpen(true)}
+                onOpenPlayConsole={openPlayConsoleAnimated}
+              />
+            </SceneErrorBoundary>
+          )}
+        </>
       )}
 
-      {/* Floating macOS + iPhone scrollbar — only shown in settled Simple View (never on the transition page!) */}
-      {readerMode && !veilVisible && <MacIosScrollbar active />}
+      {/* Floating macOS + iPhone scrollbar across Simple View, Play Console, App Details & Privacy Policy (never during transition veils!) */}
+      <MacIosScrollbar
+        active={
+          !anyOverlayActive &&
+          (route.page === 'play-console' ||
+            route.page === 'play-app' ||
+            route.page === 'play-privacy' ||
+            (route.page === 'portfolio' && readerMode))
+        }
+        routeKey={`${route.page}-${route.page === 'play-app' ? route.slug : readerMode ? 'simple' : '3d'}`}
+      />
+
+      {/* Fancy Mobile-App-Launch Expand Transition Veil (3D Desk Phone <-> SampadyaX Play Console!) */}
+      <div
+        aria-hidden="true"
+        className={`mobile-app-launch-veil fixed inset-0 z-50 flex items-center justify-center transition-opacity duration-[340ms] ease-out ${
+          appLaunchVeil.active
+            ? 'pointer-events-auto opacity-100'
+            : 'pointer-events-none opacity-0'
+        }`}
+      >
+        <div
+          className={`flex flex-col items-center gap-4 px-6 text-center transition-all duration-[360ms] ease-out ${
+            appLaunchVeil.active
+              ? 'mobile-app-icon-spring scale-100 opacity-100'
+              : 'scale-90 opacity-0'
+          }`}
+        >
+          <div className="relative h-20 w-20 overflow-hidden rounded-[22px] border-2 border-white/25 bg-rose-600 shadow-2xl shadow-rose-600/40">
+            <img
+              src={playConsoleProfile.logoUrl}
+              alt={playConsoleProfile.developerName}
+              className="h-full w-full object-cover"
+            />
+          </div>
+          <div className="space-y-1">
+            <p className="font-[var(--font-display)] text-base font-extrabold tracking-tight text-[var(--ink)]">
+              {appLaunchVeil.label || playConsoleProfile.developerName}
+            </p>
+            <p className="font-mono text-[11px] text-[var(--ink-muted)]">
+              {appLaunchVeil.subtitle}
+            </p>
+          </div>
+        </div>
+      </div>
 
       {/* Apple macOS / iPhone-style Equal-Duration (3.5s) Loading Bar Transition Veil */}
       <div

@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import type { ThemeMode } from '@/config/scene';
 import { PORTFOLIO, type ProjectItem, type TheaterZoneId } from '@/data/portfolio';
+import { usePortfolio } from '@/context/PortfolioContext';
 import { SkillBrandBadge } from '@/components/ui/SkillBrandBadge';
 
 interface ZonePanelProps {
@@ -41,6 +42,7 @@ export function ZonePanel({
   onOpenProjectModal,
   onCollapse,
 }: ZonePanelProps) {
+  const { data: livePortfolio } = usePortfolio();
   const [projectCat, setProjectCat] = useState('All');
   const [expFilter, setExpFilter] = useState<'All' | 'Career' | 'Education' | 'Honours'>('All');
   const [copiedEmail, setCopiedEmail] = useState(false);
@@ -216,20 +218,31 @@ export function ZonePanel({
           <h2 className="font-[var(--font-display)] text-lg font-bold text-[var(--ink)]">
             Technical Skills
           </h2>
-          {PORTFOLIO.skillGroups.map((group) => (
+          {livePortfolio.skillGroups.map((group, gIdx) => (
             <div
-              key={group.name}
+              key={`${group.name}-${gIdx}`}
               className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5"
             >
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold text-[var(--ink)]">{group.name}</h3>
+                <div>
+                  <h3 className="text-xs font-semibold text-[var(--ink)]">{group.name}</h3>
+                  {group.description && (
+                    <p className="mt-0.5 text-[10px] text-[var(--ink-muted)]">{group.description}</p>
+                  )}
+                </div>
                 <span className="font-mono text-[10px] font-semibold text-[var(--accent-ink)]">
                   {group.skills.length}
                 </span>
               </div>
               <div className="mt-2.5 flex flex-wrap gap-2">
-                {group.skills.map((skill) => (
-                  <SkillBrandBadge key={skill} name={skill} theme={theme} compact />
+                {group.skills.map((skill, sIdx) => (
+                  <SkillBrandBadge
+                    key={`${skill}-${sIdx}`}
+                    name={skill}
+                    icon={group.skillIcons?.[skill]}
+                    theme={theme}
+                    compact
+                  />
                 ))}
               </div>
             </div>

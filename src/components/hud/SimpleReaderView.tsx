@@ -19,22 +19,33 @@ import {
   Sparkles,
 } from 'lucide-react';
 import type { ThemeMode } from '@/config/scene';
-import { type ProjectItem } from '@/data/portfolio';
+import { type PlayConsoleApp, type ProjectItem } from '@/data/portfolio';
 import { usePortfolio } from '@/context/PortfolioContext';
 import { SkillBrandBadge } from '@/components/ui/SkillBrandBadge';
+import { PHASE_META } from '@/components/playconsole/PlayConsolePage';
 
 interface SimpleReaderViewProps {
   theme: ThemeMode;
   onOpenProject: (project: ProjectItem) => void;
   onSwitchTo3D: () => void;
+  onOpenPlayConsole: () => void;
+  onOpenPlayApp: (app: PlayConsoleApp) => void;
 }
 
 export function SimpleReaderView({
   theme,
   onOpenProject,
   onSwitchTo3D,
+  onOpenPlayConsole,
+  onOpenPlayApp,
 }: SimpleReaderViewProps) {
-  const { data: portfolio, downloadActiveCv, previewActiveCv } = usePortfolio();
+  const {
+    data: portfolio,
+    playConsoleProfile,
+    playConsoleApps,
+    downloadActiveCv,
+    previewActiveCv,
+  } = usePortfolio();
   const isLight = theme === 'light';
 
   // Experience Journey (oldest to newest, keeping newly added roles cleanly at the end!)
@@ -201,8 +212,8 @@ export function SimpleReaderView({
           </div>
 
           <div className="grid gap-5 md:grid-cols-2">
-            {portfolio.skillGroups.map((group) => (
-              <div key={group.name} className="cinema-glass rounded-2xl p-6 space-y-4">
+            {portfolio.skillGroups.map((group, gIdx) => (
+              <div key={`${group.name}-${gIdx}`} className="cinema-glass rounded-2xl p-6 space-y-4">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <h3 className="font-[var(--font-display)] text-base font-bold text-[var(--ink)]">
@@ -216,99 +227,19 @@ export function SimpleReaderView({
                 </div>
 
                 <div className="flex flex-wrap gap-2.5">
-                  {group.skills.map((skill) => (
-                    <SkillBrandBadge key={skill} name={skill} theme={theme} />
+                  {group.skills.map((skill, sIdx) => (
+                    <SkillBrandBadge
+                      key={`${skill}-${sIdx}`}
+                      name={skill}
+                      icon={group.skillIcons?.[skill]}
+                      theme={theme}
+                    />
                   ))}
                 </div>
               </div>
             ))}
           </div>
         </section>
-
-        {/* LIVE PUBLISHED APPS (Appears automatically right BEFORE 03 · Projects once added in Admin Portal!) */}
-        {portfolio.liveApps.length > 0 && (
-          <section className="space-y-6">
-            <div className="flex flex-wrap items-end justify-between gap-2">
-              <div>
-                <p className="font-mono text-xs font-semibold uppercase tracking-widest text-emerald-500">
-                  Live Releases · Published Apps
-                </p>
-                <h2 className="mt-1 font-[var(--font-display)] text-2xl font-bold text-[var(--ink)]">
-                  Live Apps on Store
-                </h2>
-              </div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 font-mono text-[11px] font-semibold text-emerald-600 dark:text-emerald-300">
-                <Smartphone className="h-3.5 w-3.5" />
-                {portfolio.liveApps.length} Published
-              </span>
-            </div>
-
-            <div className="grid gap-5 md:grid-cols-2">
-              {portfolio.liveApps.map((app) => (
-                <article
-                  key={app.id}
-                  className="cinema-glass flex flex-col rounded-2xl p-6 ring-1 ring-emerald-500/20"
-                >
-                  <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-semibold text-emerald-600 dark:text-emerald-300">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                      {app.status} · {app.platform}
-                    </span>
-                    {app.version && (
-                      <span className="text-[var(--ink-muted)]">{app.version}</span>
-                    )}
-                  </div>
-                  <h3 className="mt-3 font-[var(--font-display)] text-lg font-bold text-[var(--ink)]">
-                    {app.name}
-                  </h3>
-                  <p className="mt-0.5 text-xs font-medium text-[var(--accent-ink)]">
-                    {app.tagline}
-                  </p>
-                  <p className="mt-2.5 flex-1 text-sm leading-relaxed text-[var(--ink-secondary)]">
-                    {app.description}
-                  </p>
-                  {(app.playStoreUrl || app.appStoreUrl || app.liveUrl) && (
-                    <div className="mt-4 flex flex-wrap gap-2 border-t border-[var(--border)] pt-3.5">
-                      {app.playStoreUrl && (
-                        <a
-                          href={app.playStoreUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-1.5 text-xs font-semibold text-white dark:text-slate-950"
-                        >
-                          <span>Play Store</span>
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
-                      )}
-                      {app.appStoreUrl && (
-                        <a
-                          href={app.appStoreUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--ink)]"
-                        >
-                          <span>App Store</span>
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
-                      )}
-                      {app.liveUrl && (
-                        <a
-                          href={app.liveUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--ink)]"
-                        >
-                          <span>Open App</span>
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
-                      )}
-                    </div>
-                  )}
-                </article>
-              ))}
-            </div>
-          </section>
-        )}
 
         {/* 03 · PROJECTS */}
         <section className="space-y-6">
@@ -364,12 +295,105 @@ export function SimpleReaderView({
           </div>
         </section>
 
-        {/* 04 · SEPARATE EXPERIENCE JOURNEY (START -> PRESENT) */}
+        {/* 04 · GOOGLE PLAY CONSOLE APPS (SampadyaX — Clean Logo, Name, Status & Short Description) */}
+        <section className="space-y-6">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[var(--accent-ink)]">
+                04 · Google Play Console · {playConsoleProfile.developerName}
+              </p>
+              <h2 className="mt-1 font-[var(--font-display)] text-2xl font-bold text-[var(--ink)]">
+                Published &amp; Upcoming Apps
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenPlayConsole}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 px-3.5 py-2 text-xs font-bold text-white shadow-md shadow-rose-600/20 transition-all hover:brightness-110 cursor-pointer"
+            >
+              <Smartphone className="h-3.5 w-3.5" />
+              <span>Open {playConsoleProfile.developerName} Console</span>
+              <ExternalLink className="h-3 w-3" />
+            </button>
+          </div>
+
+          {playConsoleApps.length === 0 ? (
+            <div
+              onClick={onOpenPlayConsole}
+              className="cinema-glass flex flex-wrap items-center justify-between gap-4 rounded-2xl p-6 ring-1 ring-rose-500/20 transition-all hover:border-rose-500/45 cursor-pointer"
+            >
+              <div className="space-y-1">
+                <p className="font-[var(--font-display)] text-base font-bold text-[var(--ink)]">
+                  {playConsoleProfile.developerName} Developer Studio
+                </p>
+                <p className="text-sm text-[var(--ink-secondary)]">
+                  {playConsoleProfile.tagline}
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 rounded-xl bg-rose-500/15 px-3 py-1.5 font-mono text-xs font-bold text-rose-600 dark:text-rose-300">
+                <span>Explore Console</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </span>
+            </div>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2">
+              {playConsoleApps.map((app) => {
+                const phaseMeta = PHASE_META[app.phase];
+                const PhaseIcon = phaseMeta.icon;
+                return (
+                  <article
+                    key={app.id}
+                    onClick={() => onOpenPlayApp(app)}
+                    className="cinema-glass group flex items-start gap-4 rounded-2xl p-5 transition-all duration-300 hover:-translate-y-0.5 hover:border-rose-500/40 cursor-pointer"
+                  >
+                    {/* App Logo */}
+                    <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl border border-[var(--border)] bg-slate-900 shadow-sm">
+                      {app.logoUrl ? (
+                        <img
+                          src={app.logoUrl}
+                          alt={app.title}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div
+                          className="flex h-full w-full items-center justify-center font-[var(--font-display)] text-base font-extrabold text-white"
+                          style={{ backgroundColor: app.accentColor || '#e11d48' }}
+                        >
+                          {app.title.slice(0, 2).toUpperCase()}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* App Name, Status & Short Description ONLY */}
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="truncate font-[var(--font-display)] text-base font-bold text-[var(--ink)] group-hover:text-rose-500 transition-colors">
+                          {app.title}
+                        </h3>
+                        <span
+                          className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold ${phaseMeta.badgeClass}`}
+                        >
+                          <PhaseIcon className="h-3 w-3" />
+                          <span>{phaseMeta.label}</span>
+                        </span>
+                      </div>
+                      <p className="line-clamp-2 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                        {app.shortDescription}
+                      </p>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* 05 · SEPARATE EXPERIENCE JOURNEY (START -> PRESENT) */}
         <section className="space-y-8">
           <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
             <div>
               <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[var(--accent-ink)]">
-                04 · Experience Journey
+                05 · Experience Journey
               </p>
               <h2 className="mt-1 font-[var(--font-display)] text-2xl font-bold text-[var(--ink)]">
                 Career Path — Start to Present
@@ -473,12 +497,12 @@ export function SimpleReaderView({
           </div>
         </section>
 
-        {/* 05 · SEPARATE EDUCATION JOURNEY (START -> GRADUATION) */}
+        {/* 06 · SEPARATE EDUCATION JOURNEY (START -> GRADUATION) */}
         <section className="space-y-8">
           <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
             <div>
               <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[var(--accent-ink)]">
-                05 · Education Journey
+                06 · Education Journey
               </p>
               <h2 className="mt-1 font-[var(--font-display)] text-2xl font-bold text-[var(--ink)]">
                 Academic Milestones
@@ -561,11 +585,11 @@ export function SimpleReaderView({
           </div>
         </section>
 
-        {/* 06 · SEPARATE CERTIFICATIONS & ACHIEVEMENTS */}
+        {/* 07 · SEPARATE CERTIFICATIONS & ACHIEVEMENTS */}
         <section className="space-y-8">
           <div>
             <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[var(--amber)]">
-              06 · Certifications &amp; Achievements
+              07 · Certifications &amp; Achievements
             </p>
             <h2 className="mt-1 font-[var(--font-display)] text-2xl font-bold text-[var(--ink)]">
               Recognitions, Certifications &amp; Honours
@@ -653,11 +677,11 @@ export function SimpleReaderView({
           </div>
         </section>
 
-        {/* 07 · CONTACT */}
+        {/* 08 · CONTACT */}
         <section className="cinema-glass flex flex-wrap items-center justify-between gap-4 rounded-2xl p-6 sm:p-7">
           <div>
             <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[var(--accent-ink)]">
-              07 · Contact
+              08 · Contact
             </p>
             <h2 className="mt-1 font-[var(--font-display)] text-xl font-bold text-[var(--ink)]">
               Let&apos;s work together

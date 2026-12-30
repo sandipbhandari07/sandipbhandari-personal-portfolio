@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import {
+  DEFAULT_PLAY_CONSOLE_PROFILE,
   PORTFOLIO,
-  type LiveAppItem,
+  type PlayConsoleApp,
+  type PlayConsoleProfile,
   type PortfolioData,
   type ProjectItem,
 } from '@/data/portfolio';
@@ -683,15 +685,18 @@ export function createSkillMatrixTexture(
   groupIndex: number,
   selectedLogo: SkillLogoId | null,
   _isLight: boolean,
+  skillGroups = PORTFOLIO.skillGroups,
 ): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 1400;
   c.height = 900;
   const ctx = c.getContext('2d');
+  const groups = skillGroups.length > 0 ? skillGroups : PORTFOLIO.skillGroups;
   if (ctx) {
-    const group = PORTFOLIO.skillGroups[groupIndex % PORTFOLIO.skillGroups.length];
-    const accents = ['#2dd4bf', '#38bdf8', '#f5a623', '#a78bfa'];
-    const accent = accents[groupIndex % accents.length];
+    const safeIdx = ((groupIndex % groups.length) + groups.length) % groups.length;
+    const group = groups[safeIdx];
+    const accents = ['#2dd4bf', '#38bdf8', '#f5a623', '#a78bfa', '#fb7185', '#34d399'];
+    const accent = accents[safeIdx % accents.length];
 
     // Deep sleek cyber-navy panel for maximum text readability in BOTH Day & Night modes
     const bg = ctx.createLinearGradient(0, 0, 1400, 900);
@@ -720,13 +725,19 @@ export function createSkillMatrixTexture(
     ctx.fillStyle = accent;
     ctx.fillRect(0, 0, 1400, 16);
 
-    // 4 Crisp Category Tabs
-    const tabLabels = ['01 LANGUAGES', '02 FRAMEWORKS', '03 DEV TOOLS', '04 SOFT SKILLS'];
-    tabLabels.forEach((lbl, idx) => {
-      const tx = 54 + idx * 326;
-      const isCur = idx === groupIndex % 4;
+    // Crisp Dynamic Category Tabs (adapts automatically when categories are added/renamed!)
+    const tabCount = Math.min(groups.length, 6);
+    const totalW = 1292;
+    const tabGap = 16;
+    const tabW = Math.floor((totalW - tabGap * (tabCount - 1)) / tabCount);
+    const tabFontPx = tabCount > 4 ? 20 : 25;
+    const maxChars = tabCount > 4 ? 12 : 15;
+    groups.slice(0, tabCount).forEach((g, idx) => {
+      const tx = 54 + idx * (tabW + tabGap);
+      const isCur = idx === safeIdx;
+      const lbl = `0${idx + 1} ${g.name.toUpperCase().slice(0, maxChars)}`;
       ctx.fillStyle = isCur ? accent : '#15233d';
-      drawRoundedRect(ctx, tx, 44, 308, 60, 14);
+      drawRoundedRect(ctx, tx, 44, tabW, 60, 14);
       ctx.fill();
       if (!isCur) {
         ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
@@ -735,8 +746,8 @@ export function createSkillMatrixTexture(
       }
       ctx.fillStyle = isCur ? '#050b16' : '#cbd5e1';
       ctx.textAlign = 'center';
-      ctx.font = 'bold 26px monospace';
-      ctx.fillText(lbl, tx + 154, 83);
+      ctx.font = `bold ${tabFontPx}px monospace`;
+      ctx.fillText(lbl, tx + tabW / 2, 83);
     });
     ctx.textAlign = 'left';
 
@@ -860,15 +871,20 @@ export function createSkillMatrixTexture(
   return tex;
 }
 
-export function createCodeScreenTexture(tabIndex: number): THREE.CanvasTexture {
+export function createCodeScreenTexture(
+  tabIndex: number,
+  skillGroups = PORTFOLIO.skillGroups,
+): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 768;
   c.height = 480;
   const ctx = c.getContext('2d');
+  const groups = skillGroups.length > 0 ? skillGroups : PORTFOLIO.skillGroups;
   if (ctx) {
-    const group = PORTFOLIO.skillGroups[tabIndex % PORTFOLIO.skillGroups.length];
-    const colors = ['#2dd4bf', '#38bdf8', '#f5a623', '#a78bfa'];
-    const accent = colors[tabIndex % colors.length];
+    const safeIdx = ((tabIndex % groups.length) + groups.length) % groups.length;
+    const group = groups[safeIdx];
+    const colors = ['#2dd4bf', '#38bdf8', '#f5a623', '#a78bfa', '#fb7185', '#34d399'];
+    const accent = colors[safeIdx % colors.length];
 
     ctx.fillStyle = '#0b1220';
     ctx.fillRect(0, 0, 768, 480);
@@ -918,163 +934,266 @@ export function createCodeScreenTexture(tabIndex: number): THREE.CanvasTexture {
   return tex;
 }
 
+/** 3D Desk Smartphone Screen — Fancy SampadyaX Google Play Console Developer Profile + Released Apps! */
 export function createMobileAppTexture(
-  liveApps: LiveAppItem[],
-  activeIdx: number,
+  profile: PlayConsoleProfile = DEFAULT_PLAY_CONSOLE_PROFILE,
+  apps: PlayConsoleApp[] = [],
 ): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 480;
   c.height = 840;
-  const ctx = c.getContext('2d');
-  if (ctx) {
-    // Sleek dark iOS/Android phone screen
-    const bg = ctx.createLinearGradient(0, 0, 0, 840);
-    bg.addColorStop(0, '#0b1326');
-    bg.addColorStop(1, '#070c17');
-    ctx.fillStyle = bg;
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+
+  let bannerImg: HTMLImageElement | null = null;
+  let logoImg: HTMLImageElement | null = null;
+  const appLogoImgs: Record<string, HTMLImageElement> = {};
+
+  const renderPhone = () => {
+    const ctx = c.getContext('2d');
+    if (!ctx) return;
+
+    // Deep obsidian futuristic mobile UI backdrop
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, 840);
+    bgGrad.addColorStop(0, '#0a0d16');
+    bgGrad.addColorStop(0.5, '#0f1320');
+    bgGrad.addColorStop(1, '#080a11');
+    ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, 480, 840);
 
     // Top notch status bar
     ctx.fillStyle = '#050811';
-    drawRoundedRect(ctx, 165, 16, 150, 26, 13);
+    drawRoundedRect(ctx, 165, 14, 150, 24, 12);
     ctx.fill();
     ctx.fillStyle = '#94a3b8';
-    ctx.font = 'bold 18px monospace';
-    ctx.fillText('9:41', 28, 36);
+    ctx.font = 'bold 17px monospace';
+    ctx.fillText('9:41', 26, 33);
     ctx.textAlign = 'right';
-    ctx.fillText('5G 100%', 452, 36);
+    ctx.fillText('5G 100%', 454, 33);
     ctx.textAlign = 'left';
 
-    if (liveApps.length === 0) {
-      // Launching Soon screen until Sandip publishes his first Live App in Admin Portal!
-      ctx.fillStyle = '#14b8a6';
-      drawRoundedRect(ctx, 28, 72, 424, 126, 24);
-      ctx.fill();
-      ctx.fillStyle = '#041219';
-      ctx.font = 'bold 22px monospace';
-      ctx.fillText('PUBLISHED APPS', 54, 114);
-      ctx.font = 'bold 42px sans-serif';
-      ctx.fillText('Live Apps Store', 54, 168);
+    // 1. PLAY CONSOLE DEVELOPER BANNER HEADER
+    ctx.save();
+    drawRoundedRect(ctx, 20, 48, 440, 194, 24);
+    ctx.clip();
+    if (bannerImg && bannerImg.complete && bannerImg.naturalWidth > 0) {
+      const ir = bannerImg.naturalWidth / bannerImg.naturalHeight;
+      const br = 440 / 194;
+      let sx = 0;
+      let sy = 0;
+      let sw = bannerImg.naturalWidth;
+      let sh = bannerImg.naturalHeight;
+      if (ir > br) {
+        sw = bannerImg.naturalHeight * br;
+        sx = (bannerImg.naturalWidth - sw) / 2;
+      } else {
+        sh = bannerImg.naturalWidth / br;
+        sy = (bannerImg.naturalHeight - sh) / 2;
+      }
+      ctx.drawImage(bannerImg, sx, sy, sw, sh, 20, 48, 440, 194);
+    } else {
+      const bGrad = ctx.createLinearGradient(20, 48, 460, 242);
+      bGrad.addColorStop(0, '#d81134');
+      bGrad.addColorStop(1, '#881337');
+      ctx.fillStyle = bGrad;
+      ctx.fillRect(20, 48, 440, 194);
+    }
+    const overlay = ctx.createLinearGradient(0, 130, 0, 242);
+    overlay.addColorStop(0, 'rgba(10, 13, 22, 0.05)');
+    overlay.addColorStop(1, 'rgba(10, 13, 22, 0.88)');
+    ctx.fillStyle = overlay;
+    ctx.fillRect(20, 48, 440, 194);
+    ctx.restore();
 
-      // Center sleek "Launching Soon" showcase card
-      ctx.fillStyle = '#13203b';
-      ctx.strokeStyle = 'rgba(45, 212, 191, 0.45)';
-      ctx.lineWidth = 3;
-      drawRoundedRect(ctx, 28, 232, 424, 412, 28);
+    ctx.strokeStyle = 'rgba(244, 63, 94, 0.5)';
+    ctx.lineWidth = 2.5;
+    drawRoundedRect(ctx, 20, 48, 440, 194, 24);
+    ctx.stroke();
+
+    // 2. ELEVATED DEVELOPER LOGO AVATAR + NAME + VERIFIED PLAY BADGE
+    ctx.save();
+    drawRoundedRect(ctx, 36, 184, 108, 108, 24);
+    ctx.fillStyle = '#d81134';
+    ctx.fill();
+    ctx.clip();
+    if (logoImg && logoImg.complete && logoImg.naturalWidth > 0) {
+      ctx.drawImage(logoImg, 36, 184, 108, 108);
+    } else {
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 42px sans-serif';
+      ctx.fillText((profile.developerName || 'SX').slice(0, 2).toUpperCase(), 90, 252);
+      ctx.textAlign = 'left';
+    }
+    ctx.restore();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 4;
+    drawRoundedRect(ctx, 36, 184, 108, 108, 24);
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 34px sans-serif';
+    ctx.fillText((profile.developerName || 'SampadyaX').slice(0, 14), 160, 244);
+
+    ctx.fillStyle = '#fb7185';
+    ctx.font = 'bold 17px monospace';
+    ctx.fillText('GOOGLE PLAY CONSOLE ✓', 160, 274);
+
+    // 3. LIVE PHASE COUNTS BAR
+    const liveApps = apps.filter((a) => a.phase === 'live');
+    const prodApps = apps.filter((a) => a.phase === 'production');
+    const testApps = apps.filter((a) => a.phase === 'testing');
+
+    const pills = [
+      { label: `${liveApps.length} LIVE`, bg: 'rgba(16,185,129,0.2)', col: '#34d399', x: 22 },
+      { label: `${prodApps.length} PROD`, bg: 'rgba(245,158,11,0.2)', col: '#fbbf24', x: 170 },
+      { label: `${testApps.length} TEST`, bg: 'rgba(56,189,248,0.2)', col: '#38bdf8', x: 318 },
+    ];
+    pills.forEach((pl) => {
+      ctx.fillStyle = pl.bg;
+      drawRoundedRect(ctx, pl.x, 310, 140, 44, 14);
+      ctx.fill();
+      ctx.fillStyle = pl.col;
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 19px monospace';
+      ctx.fillText(pl.label, pl.x + 70, 339);
+    });
+    ctx.textAlign = 'left';
+
+    // 4. RELEASED / LIVE APPS SHOWCASE LIST BELOW PROFILE
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = 'bold 17px monospace';
+    ctx.fillText(
+      liveApps.length > 0 ? 'RELEASED / LIVE APPS' : 'PLAY CONSOLE PIPELINE',
+      24,
+      388,
+    );
+
+    const showcaseList = liveApps.length > 0 ? liveApps.slice(0, 3) : apps.slice(0, 3);
+    if (showcaseList.length === 0) {
+      ctx.fillStyle = '#141a2b';
+      ctx.strokeStyle = 'rgba(244, 63, 94, 0.38)';
+      ctx.lineWidth = 2;
+      drawRoundedRect(ctx, 22, 408, 436, 272, 22);
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = 'rgba(45, 212, 191, 0.16)';
-      ctx.beginPath();
-      ctx.arc(240, 344, 62, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#2dd4bf';
       ctx.textAlign = 'center';
-      ctx.font = 'bold 54px sans-serif';
-      ctx.fillText('📱', 240, 362);
-
+      ctx.fillStyle = '#fb7185';
+      ctx.font = 'bold 22px monospace';
+      ctx.fillText('✦ SAMPADYAX STUDIO', 240, 488);
       ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 38px sans-serif';
-      ctx.fillText('Launching Soon!', 240, 464);
-
+      ctx.font = 'bold 32px sans-serif';
+      ctx.fillText('Family-Friendly Apps', 240, 538);
       ctx.fillStyle = '#cbd5e1';
-      ctx.font = '24px sans-serif';
+      ctx.font = '21px sans-serif';
       wrapLines(
         ctx,
-        'No live apps published yet. Add published Android, iOS, or Web apps from the Admin Portal to showcase them here!',
-        368,
-      ).forEach((ln, i) => ctx.fillText(ln, 240, 514 + i * 34));
-
-      ctx.fillStyle = '#14233f';
-      drawRoundedRect(ctx, 56, 686, 368, 72, 18);
-      ctx.fill();
-      ctx.fillStyle = '#5eead4';
-      ctx.font = 'bold 22px monospace';
-      ctx.fillText('STAY TUNED · FLUTTER', 240, 730);
+        'Tap to launch our futuristic Google Play Console hub, app pipeline & privacy policy.',
+        372,
+      ).forEach((ln, i) => ctx.fillText(ln, 240, 584 + i * 32));
       ctx.textAlign = 'left';
     } else {
-      const idx = ((activeIdx % liveApps.length) + liveApps.length) % liveApps.length;
-      const app = liveApps[idx];
-      const accent = app.accentColor || '#2dd4bf';
-
-      // App Banner Header
-      ctx.fillStyle = accent;
-      drawRoundedRect(ctx, 28, 68, 424, 152, 26);
-      ctx.fill();
-      ctx.fillStyle = '#06121b';
-      ctx.font = 'bold 20px monospace';
-      ctx.fillText(
-        `LIVE APP 0${idx + 1} / 0${liveApps.length} · ${app.status.toUpperCase()}`,
-        52,
-        108,
-      );
-      ctx.font = 'bold 42px sans-serif';
-      wrapLines(ctx, app.name, 376)
-        .slice(0, 2)
-        .forEach((ln, i) => ctx.fillText(ln, 52, 156 + i * 44));
-
-      // Platform & Version Chips
-      ctx.fillStyle = '#15233e';
-      drawRoundedRect(ctx, 28, 244, 232, 54, 14);
-      ctx.fill();
-      ctx.fillStyle = accent;
-      ctx.font = 'bold 22px monospace';
-      ctx.fillText(app.platform.toUpperCase(), 48, 279);
-
-      if (app.version) {
-        ctx.fillStyle = '#15233e';
-        drawRoundedRect(ctx, 274, 244, 178, 54, 14);
+      showcaseList.forEach((app, idx) => {
+        const y = 406 + idx * 92;
+        ctx.fillStyle = '#151c2e';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+        ctx.lineWidth = 2;
+        drawRoundedRect(ctx, 22, y, 436, 80, 18);
         ctx.fill();
-        ctx.fillStyle = '#f8fafc';
+        ctx.stroke();
+
+        const appLogo = appLogoImgs[app.id];
+        ctx.save();
+        drawRoundedRect(ctx, 36, y + 14, 52, 52, 13);
+        ctx.fillStyle = app.accentColor || '#e11d48';
+        ctx.fill();
+        ctx.clip();
+        if (appLogo && appLogo.complete && appLogo.naturalWidth > 0) {
+          ctx.drawImage(appLogo, 36, y + 14, 52, 52);
+        } else {
+          ctx.fillStyle = '#ffffff';
+          ctx.textAlign = 'center';
+          ctx.font = 'bold 22px sans-serif';
+          ctx.fillText(app.title.slice(0, 2).toUpperCase(), 62, y + 48);
+          ctx.textAlign = 'left';
+        }
+        ctx.restore();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 23px sans-serif';
+        ctx.fillText(app.title.slice(0, 18), 102, y + 38);
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '18px sans-serif';
+        ctx.fillText(app.shortDescription.slice(0, 26), 102, y + 64);
+
+        const badgeCol =
+          app.phase === 'live' ? '#10b981' : app.phase === 'production' ? '#f59e0b' : '#38bdf8';
+        ctx.fillStyle = badgeCol;
+        drawRoundedRect(ctx, 362, y + 24, 82, 30, 10);
+        ctx.fill();
+        ctx.fillStyle = '#071018';
         ctx.textAlign = 'center';
-        ctx.fillText(app.version, 363, 279);
+        ctx.font = 'bold 14px monospace';
+        ctx.fillText(
+          app.phase === 'live' ? 'LIVE' : app.phase === 'production' ? 'PROD' : 'TEST',
+          403,
+          y + 44,
+        );
         ctx.textAlign = 'left';
-      }
-
-      // App Details Card
-      ctx.fillStyle = '#131f38';
-      drawRoundedRect(ctx, 28, 320, 424, 340, 24);
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 28px sans-serif';
-      wrapLines(ctx, app.tagline, 376)
-        .slice(0, 2)
-        .forEach((ln, i) => ctx.fillText(ln, 52, 370 + i * 38));
-
-      ctx.fillStyle = '#cbd5e1';
-      ctx.font = '24px sans-serif';
-      wrapLines(ctx, app.description, 376)
-        .slice(0, 5)
-        .forEach((ln, i) => ctx.fillText(ln, 52, 466 + i * 34));
-
-      // CTA Button
-      ctx.fillStyle = accent;
-      drawRoundedRect(ctx, 28, 686, 424, 72, 18);
-      ctx.fill();
-      ctx.fillStyle = '#06121b';
-      ctx.textAlign = 'center';
-      ctx.font = 'bold 24px monospace';
-      ctx.fillText(
-        liveApps.length > 1 ? 'TAP PHONE TO NEXT APP ▸' : 'PUBLISHED LIVE APP',
-        240,
-        730,
-      );
-      ctx.textAlign = 'left';
-
-      // Page Dots
-      const dotSpan = Math.min(liveApps.length, 6);
-      const startX = 240 - ((dotSpan - 1) * 34) / 2;
-      for (let i = 0; i < dotSpan; i++) {
-        ctx.fillStyle = i === idx % dotSpan ? accent : '#475569';
-        ctx.beginPath();
-        ctx.arc(startX + i * 34, 796, 8, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      });
     }
+
+    // 5. CLICKABLE PROFILE LAUNCH BUTTON AT BOTTOM OF PHONE
+    const ctaGrad = ctx.createLinearGradient(22, 708, 458, 786);
+    ctaGrad.addColorStop(0, '#e11d48');
+    ctaGrad.addColorStop(1, '#be123c');
+    ctx.fillStyle = ctaGrad;
+    drawRoundedRect(ctx, 22, 708, 436, 78, 22);
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 23px monospace';
+    ctx.fillText('TAP TO OPEN PROFILE ↗', 240, 755);
+    ctx.textAlign = 'left';
+
+    // Home indicator bar
+    ctx.fillStyle = 'rgba(255,255,255,0.4)';
+    drawRoundedRect(ctx, 174, 814, 132, 7, 4);
+    ctx.fill();
+
+    tex.needsUpdate = true;
+  };
+
+  renderPhone();
+
+  if (profile.bannerUrl) {
+    bannerImg = new Image();
+    bannerImg.crossOrigin = 'anonymous';
+    bannerImg.onload = renderPhone;
+    bannerImg.src = profile.bannerUrl;
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
+  if (profile.logoUrl) {
+    logoImg = new Image();
+    logoImg.crossOrigin = 'anonymous';
+    logoImg.onload = renderPhone;
+    logoImg.src = profile.logoUrl;
+  }
+  const initialLive = apps.filter((a) => a.phase === 'live');
+  const initialShowcase = initialLive.length > 0 ? initialLive.slice(0, 3) : apps.slice(0, 3);
+  initialShowcase.forEach((app) => {
+    if (app.logoUrl) {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = renderPhone;
+      img.src = app.logoUrl;
+      appLogoImgs[app.id] = img;
+    }
+  });
+
   return tex;
 }
 

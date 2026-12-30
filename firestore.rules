@@ -56,6 +56,57 @@ rules_version = '2';
 //   - externalUrl: string (optional, 0..500 chars; blocks javascript: scheme)
 //   - notes: string (optional, 0..400 chars)
 //
+// Collection: play_console
+// Document ID: profile (singleton document; all other doc IDs denied)
+// Access:
+//   - get: public (visitors load the SampadyaX developer profile)
+//   - list: denied (no collection enumeration)
+//   - create / update: verified portfolio admin only
+//   - delete: denied (protects singleton profile against accidental deletion)
+// Fields (strictly enforced via hasOnly + hasAll):
+//   - developerName: string (required, 1..100 chars)
+//   - developerId: string (optional, 0..80 chars)
+//   - playStoreDevUrl: string (required, 0..300 chars; empty or http(s) URL)
+//   - tagline: string (required, 0..240 chars)
+//   - bio: string (optional, 0..1500 chars)
+//   - logoUrl: string (required, 0..450000 chars; empty, relative ./ or /, http(s), or data:image/)
+//   - bannerUrl: string (required, 0..650000 chars; empty, relative ./ or /, http(s), or data:image/)
+//   - contactEmail: string (required, valid email, <= 254 chars; public developer support contact)
+//   - websiteUrl: string (optional, 0..300 chars; empty or http(s) URL)
+//   - updatedAt: string (required, 1..64 chars, ISO timestamp string)
+//
+// Collection: play_console_apps
+// Document ID: {appId} (matches document field `id`, 1..80 chars; 1 doc per app for Spark 1 MiB budget)
+// Access:
+//   - read (get, list): public (visitors browse SampadyaX apps across Play Console, detail, privacy, and 3D views)
+//   - create / update / delete: verified portfolio admin only
+// Fields (strictly enforced via hasOnly + hasAll):
+//   - id: string (required, immutable on update, 1..80 chars, must equal {appId})
+//   - slug: string (required, 1..100 chars)
+//   - title: string (required, 1..120 chars)
+//   - phase: string (required, strictly in ['live', 'testing', 'production'])
+//   - shortDescription: string (required, 1..300 chars)
+//   - longDescription: string (required, 0..12000 chars)
+//   - logoUrl: string (required, 0..350000 chars; empty, relative ./ or /, http(s), or data:image/)
+//   - bannerUrl: string (optional, 0..550000 chars; empty, relative ./ or /, http(s), or data:image/)
+//   - screenshots: list (optional, max 8 items)
+//   - category: string (required, 1..80 chars)
+//   - platform: string (optional, 0..60 chars)
+//   - version: string (optional, 0..40 chars)
+//   - packageName: string (optional, 0..160 chars)
+//   - contentRating: string (optional, 0..80 chars)
+//   - priceLabel: string (optional, 0..80 chars)
+//   - features: list (optional, max 20 items)
+//   - releaseNotes: string (optional, 0..2000 chars)
+//   - playStoreUrl: string (optional, 0..500 chars; empty or http(s) URL)
+//   - appStoreUrl: string (optional, 0..500 chars; empty or http(s) URL)
+//   - liveUrl: string (optional, 0..500 chars; empty or http(s) URL)
+//   - privacyNote: string (optional, 0..2000 chars)
+//   - accentColor: string (optional, 0..32 chars)
+//   - order: number (optional, int or float)
+//   - createdAt: string (required, immutable on update if present, 1..64 chars)
+//   - updatedAt: string (required, 1..64 chars)
+//
 // All other collections, documents, and subcollections are denied by default.
 // ===============================================================
 
@@ -120,6 +171,29 @@ service cloud.firestore {
       return url is string &&
              url.size() <= 500 &&
              (url.matches('^https://.*') || url.matches('^http://.*'));
+    }
+
+    // Validate an empty string or valid http(s) URL within maxLen
+    function isEmptyOrHttpUrl(url, maxLen) {
+      return url is string &&
+             url.size() <= maxLen &&
+             (url.size() == 0 || isValidHttpUrl(url));
+    }
+
+    // Validate an image URL via strict prefix allowlist (empty, relative ./ or /, http(s)://, or data:image/)
+    // Uses O(1) prefix slices to avoid full-string regex evaluation on large base64 data URIs
+    // and strictly blocks javascript:, data:text/html, vbscript:, and protocol-relative // URLs.
+    function isValidImageUrl(url, maxLen) {
+      return url is string &&
+             url.size() <= maxLen &&
+             (
+               url.size() == 0 ||
+               (url.size() > 2 && url[0:2] == './') ||
+               (url.size() >= 2 && url[0:1] == '/' && url[1:2] != '/') ||
+               (url.size() > 8 && url[0:8].lower() == 'https://') ||
+               (url.size() > 7 && url[0:7].lower() == 'http://') ||
+               (url.size() > 11 && url[0:11].lower() == 'data:image/')
+             );
     }
 
     // Validate that a URL/path string is not a javascript: XSS URI
@@ -273,6 +347,119 @@ service cloud.firestore {
              isOptionalString(data, 'notes', 0, 400);
     }
 
+    // Validate the singleton `play_console/profile` document
+    function isValidPlayConsoleProfile(data) {
+      let allowedKeys = [
+        'developerName',
+        'developerId',
+        'playStoreDevUrl',
+        'tagline',
+        'bio',
+        'logoUrl',
+        'bannerUrl',
+        'contactEmail',
+        'websiteUrl',
+        'updatedAt'
+      ];
+      let requiredKeys = [
+        'developerName',
+        'playStoreDevUrl',
+        'tagline',
+        'logoUrl',
+        'bannerUrl',
+        'contactEmail',
+        'updatedAt'
+      ];
+
+      return hasOnlyAllowedFields(data, allowedKeys) &&
+             hasRequiredFields(data, requiredKeys) &&
+             isStringInRange(data.developerName, 1, 100) &&
+             isOptionalString(data, 'developerId', 0, 80) &&
+             isEmptyOrHttpUrl(data.playStoreDevUrl, 300) &&
+             isStringInRange(data.tagline, 0, 240) &&
+             isOptionalString(data, 'bio', 0, 1500) &&
+             isValidImageUrl(data.logoUrl, 450000) &&
+             isValidImageUrl(data.bannerUrl, 650000) &&
+             isValidEmail(data.contactEmail) &&
+             (!('websiteUrl' in data) || isEmptyOrHttpUrl(data.websiteUrl, 300)) &&
+             isStringInRange(data.updatedAt, 1, 64);
+    }
+
+    // Validate an app document in `play_console_apps/{appId}`
+    function isValidPlayConsoleAppDoc(data, appId) {
+      let allowedKeys = [
+        'id',
+        'slug',
+        'title',
+        'phase',
+        'shortDescription',
+        'longDescription',
+        'logoUrl',
+        'bannerUrl',
+        'screenshots',
+        'category',
+        'platform',
+        'version',
+        'packageName',
+        'contentRating',
+        'priceLabel',
+        'features',
+        'releaseNotes',
+        'playStoreUrl',
+        'appStoreUrl',
+        'liveUrl',
+        'privacyNote',
+        'accentColor',
+        'order',
+        'createdAt',
+        'updatedAt'
+      ];
+      let requiredKeys = [
+        'id',
+        'slug',
+        'title',
+        'phase',
+        'shortDescription',
+        'longDescription',
+        'logoUrl',
+        'category',
+        'createdAt',
+        'updatedAt'
+      ];
+      let validPhases = ['live', 'testing', 'production'];
+
+      return hasOnlyAllowedFields(data, allowedKeys) &&
+             hasRequiredFields(data, requiredKeys) &&
+             isStringInRange(appId, 1, 80) &&
+             isStringInRange(data.id, 1, 80) &&
+             data.id == appId &&
+             isStringInRange(data.slug, 1, 100) &&
+             isStringInRange(data.title, 1, 120) &&
+             data.phase is string &&
+             data.phase in validPhases &&
+             isStringInRange(data.shortDescription, 1, 300) &&
+             isStringInRange(data.longDescription, 0, 12000) &&
+             isValidImageUrl(data.logoUrl, 350000) &&
+             (!('bannerUrl' in data) || isValidImageUrl(data.bannerUrl, 550000)) &&
+             (!('screenshots' in data) || isValidList(data.screenshots, 8)) &&
+             isStringInRange(data.category, 1, 80) &&
+             isOptionalString(data, 'platform', 0, 60) &&
+             isOptionalString(data, 'version', 0, 40) &&
+             isOptionalString(data, 'packageName', 0, 160) &&
+             isOptionalString(data, 'contentRating', 0, 80) &&
+             isOptionalString(data, 'priceLabel', 0, 80) &&
+             (!('features' in data) || isValidList(data.features, 20)) &&
+             isOptionalString(data, 'releaseNotes', 0, 2000) &&
+             (!('playStoreUrl' in data) || isEmptyOrHttpUrl(data.playStoreUrl, 500)) &&
+             (!('appStoreUrl' in data) || isEmptyOrHttpUrl(data.appStoreUrl, 500)) &&
+             (!('liveUrl' in data) || isEmptyOrHttpUrl(data.liveUrl, 500)) &&
+             isOptionalString(data, 'privacyNote', 0, 2000) &&
+             isOptionalString(data, 'accentColor', 0, 32) &&
+             (!('order' in data) || data.order is number) &&
+             isStringInRange(data.createdAt, 1, 64) &&
+             isStringInRange(data.updatedAt, 1, 64);
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -297,6 +484,30 @@ service cloud.firestore {
       allow update: if isAdmin() &&
                        isValidCvDoc(request.resource.data, cvId) &&
                        areImmutableFieldsUnchanged(['id']);
+      allow delete: if isAdmin();
+    }
+
+    // Singleton Google Play Console developer profile: `play_console/profile`
+    // Public visitors may read this specific document only; no collection listing or deletion.
+    // All other document IDs under `play_console` are denied by the default catch-all rule.
+    match /play_console/profile {
+      allow get: if true;
+      allow list: if false;
+      allow create: if isAdmin() && isValidPlayConsoleProfile(request.resource.data);
+      allow update: if isAdmin() && isValidPlayConsoleProfile(request.resource.data);
+      allow delete: if false;
+    }
+
+    // Google Play Console apps catalog: `play_console_apps/{appId}`
+    // Public visitors may read/list all published catalog entries; writes are admin-only.
+    match /play_console_apps/{appId} {
+      allow read: if true;
+      allow create: if isAdmin() && isValidPlayConsoleAppDoc(request.resource.data, appId);
+      allow update: if isAdmin() &&
+                       isValidPlayConsoleAppDoc(request.resource.data, appId) &&
+                       areImmutableFieldsUnchanged(['id']) &&
+                       (!('createdAt' in resource.data) ||
+                        request.resource.data.createdAt == resource.data.createdAt);
       allow delete: if isAdmin();
     }
 
