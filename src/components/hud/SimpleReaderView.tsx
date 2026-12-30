@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type RefObject } from 'react';
 import {
   ArrowRight,
   Award,
@@ -26,6 +26,7 @@ import { PHASE_META } from '@/components/playconsole/PlayConsolePage';
 
 interface SimpleReaderViewProps {
   theme: ThemeMode;
+  heroNameRef?: RefObject<HTMLSpanElement | null>;
   onOpenProject: (project: ProjectItem) => void;
   onSwitchTo3D: () => void;
   onOpenPlayConsole: () => void;
@@ -34,6 +35,7 @@ interface SimpleReaderViewProps {
 
 export function SimpleReaderView({
   theme,
+  heroNameRef,
   onOpenProject,
   onSwitchTo3D,
   onOpenPlayConsole,
@@ -108,7 +110,9 @@ export function SimpleReaderView({
               </span>
             )}
             <h1 className="font-[var(--font-display)] text-3xl font-bold tracking-tight text-[var(--ink)] sm:text-5xl">
-              {portfolio.profile.name}
+              <span ref={heroNameRef} className="inline-block whitespace-nowrap">
+                {portfolio.profile.name}
+              </span>
             </h1>
             <p className="text-base font-semibold text-[var(--accent-ink)] sm:text-lg">
               {portfolio.profile.title}
@@ -295,7 +299,18 @@ export function SimpleReaderView({
           </div>
         </section>
 
-        {/* 04 · GOOGLE PLAY CONSOLE APPS (SampadyaX — Clean Logo, Name, Status & Short Description) */}
+        {/* 04 · GOOGLE PLAY CONSOLE APPS (Only Apps Picked for Sandip's Personal CV!) */}
+        {(() => {
+          const ownerFirst = (portfolio.profile.name || 'Sandip')
+            .trim()
+            .split(/\s+/)[0]
+            .toLowerCase();
+          const pickedCvApps = playConsoleApps.filter((app) =>
+            typeof app.showInSimpleView === 'boolean'
+              ? app.showInSimpleView
+              : (app.developedBy || '').toLowerCase().includes(ownerFirst),
+          );
+          return (
         <section className="space-y-6">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
@@ -317,7 +332,7 @@ export function SimpleReaderView({
             </button>
           </div>
 
-          {playConsoleApps.length === 0 ? (
+          {pickedCvApps.length === 0 ? (
             <div
               onClick={onOpenPlayConsole}
               className="cinema-glass flex flex-wrap items-center justify-between gap-4 rounded-2xl p-6 ring-1 ring-rose-500/20 transition-all hover:border-rose-500/45 cursor-pointer"
@@ -337,7 +352,7 @@ export function SimpleReaderView({
             </div>
           ) : (
             <div className="grid gap-4 md:grid-cols-2">
-              {playConsoleApps.map((app) => {
+              {pickedCvApps.map((app) => {
                 const phaseMeta = PHASE_META[app.phase];
                 const PhaseIcon = phaseMeta.icon;
                 return (
@@ -387,6 +402,8 @@ export function SimpleReaderView({
             </div>
           )}
         </section>
+          );
+        })()}
 
         {/* 05 · SEPARATE EXPERIENCE JOURNEY (START -> PRESENT) */}
         <section className="space-y-8">

@@ -228,6 +228,20 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
               playStoreUrl: raw.playStoreUrl || '',
               appStoreUrl: raw.appStoreUrl || '',
               liveUrl: raw.liveUrl || '',
+              demoType:
+                raw.demoType === 'none' ||
+                raw.demoType === 'interactive' ||
+                raw.demoType === 'web' ||
+                raw.demoType === 'barista'
+                  ? raw.demoType
+                  : raw.slug === 'barista-academy' || d.id === 'barista-academy'
+                    ? 'barista'
+                    : 'interactive',
+              demoUrl: raw.demoUrl || '',
+              showInSimpleView:
+                typeof raw.showInSimpleView === 'boolean'
+                  ? raw.showInSimpleView
+                  : (raw.developedBy || 'Sandip Bhandari').toLowerCase().includes('sandip'),
               privacyNote: raw.privacyNote || '',
               accentColor: raw.accentColor || '#e11d48',
               order: typeof raw.order === 'number' ? raw.order : 0,
@@ -239,17 +253,16 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
             if (a.order !== b.order) return a.order - b.order;
             return (b.updatedAt || '').localeCompare(a.updatedAt || '');
           });
-        if (list.length > 0) {
-          hasFirestoreAppsRef.current = true;
-          setPlayConsoleApps(list);
-        } else {
-          hasFirestoreAppsRef.current = false;
-          setPlayConsoleApps(
-            DEFAULT_PLAY_CONSOLE_APPS.filter(
-              (a) => !dismissedDefaultAppIdsRef.current.has(a.id),
-            ),
-          );
-        }
+        const existingIds = new Set(list.map((a) => a.id));
+        const unseededDefaults = DEFAULT_PLAY_CONSOLE_APPS.filter(
+          (d) => !existingIds.has(d.id) && !dismissedDefaultAppIdsRef.current.has(d.id),
+        );
+        const merged = [...list, ...unseededDefaults].sort((a, b) => {
+          if (a.order !== b.order) return a.order - b.order;
+          return (b.updatedAt || '').localeCompare(a.updatedAt || '');
+        });
+        hasFirestoreAppsRef.current = list.length > 0;
+        setPlayConsoleApps(merged);
       },
       () => {
         // Keep current apps list if temporarily offline
@@ -366,9 +379,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   const deletePlayConsoleApp = useCallback(async (appId: string) => {
     dismissedDefaultAppIdsRef.current.add(appId);
     await deleteDoc(doc(db, 'play_console_apps', appId));
-    if (!hasFirestoreAppsRef.current) {
-      setPlayConsoleApps((prev) => prev.filter((a) => a.id !== appId));
-    }
+    setPlayConsoleApps((prev) => prev.filter((a) => a.id !== appId));
   }, []);
 
   const uploadCvRecord = useCallback(

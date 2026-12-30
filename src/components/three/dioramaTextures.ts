@@ -926,7 +926,7 @@ export function createCodeScreenTexture(
   return finalizeCanvasTexture(c, { anisotropy: 8 });
 }
 
-/** 3D Desk Smartphone Screen — Fancy SampadyaX Google Play Console Developer Profile + Released Apps! */
+/** 3D Desk Smartphone Screen — Editorial ILAB + Resn SampadyaX Console UI matching #/play-console! */
 export function createMobileAppTexture(
   profile: PlayConsoleProfile = DEFAULT_PLAY_CONSOLE_PROFILE,
   apps: PlayConsoleApp[] = [],
@@ -937,7 +937,6 @@ export function createMobileAppTexture(
   c.height = Math.round(840 * s);
   const tex = configureAsyncTexture(c, 8);
 
-  let bannerImg: HTMLImageElement | null = null;
   let logoImg: HTMLImageElement | null = null;
   const appLogoImgs: Record<string, HTMLImageElement> = {};
 
@@ -946,237 +945,316 @@ export function createMobileAppTexture(
     if (!ctx) return;
     ctx.setTransform(s, 0, 0, s, 0, 0);
 
-    // Deep obsidian futuristic mobile UI backdrop
+    // 1. DEEP EDITORIAL OBSIDIAN CANVAS (matching PlayConsolePage)
     const bgGrad = ctx.createLinearGradient(0, 0, 0, 840);
-    bgGrad.addColorStop(0, '#0a0d16');
-    bgGrad.addColorStop(0.5, '#0f1320');
-    bgGrad.addColorStop(1, '#080a11');
+    bgGrad.addColorStop(0, '#05070b');
+    bgGrad.addColorStop(0.5, '#080b12');
+    bgGrad.addColorStop(1, '#04060a');
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, 480, 840);
 
-    // Top notch status bar
-    ctx.fillStyle = '#050811';
-    drawRoundedRect(ctx, 165, 14, 150, 24, 12);
+    // Subtle Resn/ILAB crimson + teal refraction aura behind the hero particle sphere
+    const heroCx = 240;
+    const heroCy = 205;
+    const aura = ctx.createRadialGradient(heroCx - 24, heroCy - 18, 12, heroCx, heroCy, 185);
+    aura.addColorStop(0, 'rgba(225, 29, 72, 0.28)');
+    aura.addColorStop(0.52, 'rgba(45, 212, 191, 0.11)');
+    aura.addColorStop(1, 'rgba(5, 7, 11, 0)');
+    ctx.fillStyle = aura;
+    ctx.fillRect(0, 0, 480, 420);
+
+    // 2. LIVE-DRAWN 3D FIBONACCI PARTICLE SPHERE + CRYSTAL WIREFRAME FACETS (ILAB + RESN SIGNATURE)
+    const spherePts: Array<{ x: number; y: number; z: number; hue: number }> = [];
+    const totalPts = 96;
+    const golden = Math.PI * (3 - Math.sqrt(5));
+    const sphereR = 118;
+    for (let i = 0; i < totalPts; i++) {
+      const py = 1 - (i / (totalPts - 1)) * 2;
+      const rAtY = Math.sqrt(Math.max(0, 1 - py * py));
+      const theta = golden * i + 0.5;
+      const px = Math.cos(theta) * rAtY;
+      const pz = Math.sin(theta) * rAtY;
+      const scale = 380 / (380 + pz * sphereR + 50);
+      spherePts.push({
+        x: heroCx + px * sphereR * scale,
+        y: heroCy + py * sphereR * scale,
+        z: pz,
+        hue: i % 8 === 0 ? 1 : i % 11 === 0 ? 2 : 0,
+      });
+    }
+
+    // Faceted crystal wireframe lines on front hemisphere
+    ctx.lineWidth = 0.8;
+    for (let i = 0; i < totalPts; i += 2) {
+      const a = spherePts[i];
+      if (a.z > 0.28) continue;
+      for (let j = i + 2; j < Math.min(totalPts, i + 18); j += 2) {
+        const b = spherePts[j];
+        if (b.z > 0.28) continue;
+        const dx = a.x - b.x;
+        const dy = a.y - b.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 46) {
+          ctx.strokeStyle = `rgba(255, 255, 255, ${(1 - dist / 46) * 0.14})`;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+        }
+      }
+    }
+
+    // Luminous sphere particles + subtle scattered lower stardust
+    for (const pt of spherePts) {
+      const alpha = 0.22 + (1 - (pt.z + 1) * 0.5) * 0.72;
+      ctx.fillStyle =
+        pt.hue === 1
+          ? `rgba(244, 63, 94, ${Math.min(1, alpha * 1.15)})`
+          : pt.hue === 2
+            ? `rgba(45, 212, 191, ${Math.min(1, alpha)})`
+            : `rgba(248, 250, 252, ${alpha * 0.85})`;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.hue === 0 ? 1.5 : 2.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Sparse drifting stardust across the lower editorial canvas
+    for (let k = 0; k < 28; k++) {
+      const sx = ((k * 173 + 37) % 440) + 20;
+      const sy = 380 + ((k * 97 + 19) % 420);
+      ctx.fillStyle =
+        k % 5 === 0
+          ? 'rgba(244, 63, 94, 0.36)'
+          : k % 7 === 0
+            ? 'rgba(45, 212, 191, 0.32)'
+            : 'rgba(255, 255, 255, 0.18)';
+      ctx.beginPath();
+      ctx.arc(sx, sy, 1.35, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 3. WHISPER-QUIET STATUS BAR & DYNAMIC ISLAND
+    ctx.fillStyle = '#000000';
+    drawRoundedRect(ctx, 174, 15, 132, 24, 12);
     ctx.fill();
-    ctx.fillStyle = '#94a3b8';
-    ctx.font = 'bold 17px monospace';
-    ctx.fillText('9:41', 26, 33);
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.72)';
+    ctx.font = '600 15px monospace';
+    ctx.fillText('9:41', 28, 33);
     ctx.textAlign = 'right';
-    ctx.fillText('5G 100%', 454, 33);
+    ctx.fillText('5G · 100%', 452, 33);
     ctx.textAlign = 'left';
 
-    // 1. PLAY CONSOLE DEVELOPER BANNER HEADER
-    ctx.save();
-    drawRoundedRect(ctx, 20, 48, 440, 194, 24);
-    ctx.clip();
-    if (bannerImg && bannerImg.complete && bannerImg.naturalWidth > 0) {
-      const ir = bannerImg.naturalWidth / bannerImg.naturalHeight;
-      const br = 440 / 194;
-      let sx = 0;
-      let sy = 0;
-      let sw = bannerImg.naturalWidth;
-      let sh = bannerImg.naturalHeight;
-      if (ir > br) {
-        sw = bannerImg.naturalHeight * br;
-        sx = (bannerImg.naturalWidth - sw) / 2;
-      } else {
-        sh = bannerImg.naturalWidth / br;
-        sy = (bannerImg.naturalHeight - sh) / 2;
-      }
-      ctx.drawImage(bannerImg, sx, sy, sw, sh, 20, 48, 440, 194);
-    } else {
-      const bGrad = ctx.createLinearGradient(20, 48, 460, 242);
-      bGrad.addColorStop(0, '#d81134');
-      bGrad.addColorStop(1, '#881337');
-      ctx.fillStyle = bGrad;
-      ctx.fillRect(20, 48, 440, 194);
-    }
-    const overlay = ctx.createLinearGradient(0, 130, 0, 242);
-    overlay.addColorStop(0, 'rgba(10, 13, 22, 0.05)');
-    overlay.addColorStop(1, 'rgba(10, 13, 22, 0.88)');
-    ctx.fillStyle = overlay;
-    ctx.fillRect(20, 48, 440, 194);
-    ctx.restore();
-
-    ctx.strokeStyle = 'rgba(244, 63, 94, 0.5)';
-    ctx.lineWidth = 2.5;
-    drawRoundedRect(ctx, 20, 48, 440, 194, 24);
+    // Top minimal perimeter bar hairline
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, 56);
+    ctx.lineTo(480, 56);
     ctx.stroke();
 
-    // 2. ELEVATED DEVELOPER LOGO AVATAR + NAME + VERIFIED PLAY BADGE
+    // 4. EDITORIAL HERO CENTERPIECE (MATCHING CONSOLE HERO)
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.85)';
+    ctx.font = '600 12px monospace';
+    ctx.fillText('GOOGLE PLAY STUDIO  ·  NEPAL', 240, 88);
+
+    // Centered minimalist studio logo squircle with soft glass ring
     ctx.save();
-    drawRoundedRect(ctx, 36, 184, 108, 108, 24);
+    drawRoundedRect(ctx, 206, 110, 68, 68, 18);
     ctx.fillStyle = '#d81134';
     ctx.fill();
     ctx.clip();
     if (logoImg && logoImg.complete && logoImg.naturalWidth > 0) {
-      ctx.drawImage(logoImg, 36, 184, 108, 108);
+      ctx.drawImage(logoImg, 206, 110, 68, 68);
     } else {
       ctx.fillStyle = '#ffffff';
-      ctx.textAlign = 'center';
-      ctx.font = 'bold 42px sans-serif';
-      ctx.fillText((profile.developerName || 'SX').slice(0, 2).toUpperCase(), 90, 252);
-      ctx.textAlign = 'left';
+      ctx.font = 'bold 28px sans-serif';
+      ctx.fillText((profile.developerName || 'SX').slice(0, 2).toUpperCase(), 240, 154);
     }
     ctx.restore();
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 4;
-    drawRoundedRect(ctx, 36, 184, 108, 108, 24);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.lineWidth = 1.5;
+    drawRoundedRect(ctx, 206, 110, 68, 68, 18);
     ctx.stroke();
 
+    // Monumental light-weight editorial Studio Title
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 34px sans-serif';
-    ctx.fillText((profile.developerName || 'SampadyaX').slice(0, 14), 160, 244);
+    ctx.font = '300 48px "Space Grotesk", sans-serif';
+    ctx.fillText((profile.developerName || 'SampadyaX').slice(0, 14), 240, 232);
 
-    ctx.fillStyle = '#fb7185';
-    ctx.font = 'bold 17px monospace';
-    ctx.fillText('GOOGLE PLAY CONSOLE ✓', 160, 274);
+    ctx.fillStyle = 'rgba(203, 213, 225, 0.78)';
+    ctx.font = '600 12px monospace';
+    ctx.fillText('PROBLEM-SOLVING APPS · FREE · ALL AGES', 240, 260);
+    ctx.textAlign = 'left';
 
-    // 3. LIVE PHASE COUNTS BAR
+    // 5. RESN-STYLE HAIRLINE 3-COLUMN PHASE TELEMETRY STRIP (ZERO CHUNKY BOXES)
     const liveApps = apps.filter((a) => a.phase === 'live');
-    const prodApps = apps.filter((a) => a.phase === 'production');
     const testApps = apps.filter((a) => a.phase === 'testing');
+    const prodApps = apps.filter((a) => a.phase === 'production');
 
-    const pills = [
-      { label: `${liveApps.length} LIVE`, bg: 'rgba(16,185,129,0.2)', col: '#34d399', x: 22 },
-      { label: `${prodApps.length} PROD`, bg: 'rgba(245,158,11,0.2)', col: '#fbbf24', x: 170 },
-      { label: `${testApps.length} TEST`, bg: 'rgba(56,189,248,0.2)', col: '#38bdf8', x: 318 },
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(28, 288);
+    ctx.lineTo(452, 288);
+    ctx.moveTo(28, 354);
+    ctx.lineTo(452, 354);
+    ctx.stroke();
+
+    const cols = [
+      { label: 'PUBLISHED', count: liveApps.length, dot: '#34d399', cx: 99 },
+      { label: 'TESTING', count: testApps.length, dot: '#38bdf8', cx: 240 },
+      { label: 'PRODUCTION', count: prodApps.length, dot: '#fbbf24', cx: 381 },
     ];
-    pills.forEach((pl) => {
-      ctx.fillStyle = pl.bg;
-      drawRoundedRect(ctx, pl.x, 310, 140, 44, 14);
-      ctx.fill();
-      ctx.fillStyle = pl.col;
+    cols.forEach((col, i) => {
+      if (i > 0) {
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+        ctx.beginPath();
+        ctx.moveTo(28 + i * 141, 298);
+        ctx.lineTo(28 + i * 141, 344);
+        ctx.stroke();
+      }
       ctx.textAlign = 'center';
-      ctx.font = 'bold 19px monospace';
-      ctx.fillText(pl.label, pl.x + 70, 339);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '300 26px "Space Grotesk", sans-serif';
+      ctx.fillText(String(col.count), col.cx, 322);
+
+      // Colored status dot + micro uppercase label
+      ctx.fillStyle = col.dot;
+      ctx.beginPath();
+      ctx.arc(col.cx - 42, 340, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.85)';
+      ctx.font = '600 11px monospace';
+      ctx.fillText(col.label, col.cx + 5, 344);
     });
     ctx.textAlign = 'left';
 
-    // 4. RELEASED APPS SHOWCASE LIST BELOW PROFILE
-    ctx.fillStyle = '#94a3b8';
-    ctx.font = 'bold 17px monospace';
-    ctx.fillText(
-      liveApps.length > 0 ? 'RELEASED APPS' : 'PLAY CONSOLE PIPELINE',
-      24,
-      388,
-    );
+    // 6. EDITORIAL HAIRLINE APPS SHOWCASE (`01 / SELECTED WORK`)
+    ctx.fillStyle = '#f43f5e';
+    ctx.font = '700 11px monospace';
+    ctx.fillText('01 / SELECTED APPS', 28, 390);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.72)';
+    ctx.fillText(`${apps.length} STUDIO ${apps.length === 1 ? 'APP' : 'APPS'}`, 452, 390);
+    ctx.textAlign = 'left';
 
-    const showcaseList = liveApps.length > 0 ? liveApps.slice(0, 3) : apps.slice(0, 3);
+    const showcaseList = apps.slice(0, 3);
     if (showcaseList.length === 0) {
-      ctx.fillStyle = '#141a2b';
-      ctx.strokeStyle = 'rgba(244, 63, 94, 0.38)';
-      ctx.lineWidth = 2;
-      drawRoundedRect(ctx, 22, 408, 436, 272, 22);
-      ctx.fill();
-      ctx.stroke();
-
       ctx.textAlign = 'center';
-      ctx.fillStyle = '#fb7185';
-      ctx.font = 'bold 22px monospace';
-      ctx.fillText('✦ SAMPADYAX STUDIO', 240, 488);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 32px sans-serif';
-      ctx.fillText('Family-Friendly Apps', 240, 538);
-      ctx.fillStyle = '#cbd5e1';
-      ctx.font = '21px sans-serif';
-      wrapLines(
-        ctx,
-        'Tap to launch our futuristic Google Play Console hub, app pipeline & privacy policy.',
-        372,
-      ).forEach((ln, i) => ctx.fillText(ln, 240, 584 + i * 32));
+      ctx.fillStyle = 'rgba(248, 250, 252, 0.9)';
+      ctx.font = '300 26px sans-serif';
+      ctx.fillText('New apps launching soon.', 240, 520);
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.8)';
+      ctx.font = '15px sans-serif';
+      ctx.fillText('Tap below to enter SampadyaX Studio', 240, 552);
       ctx.textAlign = 'left';
     } else {
       showcaseList.forEach((app, idx) => {
-        const y = 406 + idx * 92;
-        ctx.fillStyle = '#151c2e';
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
-        ctx.lineWidth = 2;
-        drawRoundedRect(ctx, 22, y, 436, 80, 18);
-        ctx.fill();
+        const y = 410 + idx * 94;
+
+        // Subtle hairline divider between editorial app rows
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(28, y);
+        ctx.lineTo(452, y);
         ctx.stroke();
 
+        // Crisp squircle app logo
         const appLogo = appLogoImgs[app.id];
         ctx.save();
-        drawRoundedRect(ctx, 36, y + 14, 52, 52, 13);
+        drawRoundedRect(ctx, 28, y + 19, 54, 54, 14);
         ctx.fillStyle = app.accentColor || '#e11d48';
         ctx.fill();
         ctx.clip();
         if (appLogo && appLogo.complete && appLogo.naturalWidth > 0) {
-          ctx.drawImage(appLogo, 36, y + 14, 52, 52);
+          ctx.drawImage(appLogo, 28, y + 19, 54, 54);
         } else {
           ctx.fillStyle = '#ffffff';
           ctx.textAlign = 'center';
-          ctx.font = 'bold 22px sans-serif';
-          ctx.fillText(app.title.slice(0, 2).toUpperCase(), 62, y + 48);
+          ctx.font = 'bold 20px sans-serif';
+          ctx.fillText(app.title.slice(0, 2).toUpperCase(), 55, y + 53);
           ctx.textAlign = 'left';
         }
         ctx.restore();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+        ctx.lineWidth = 1;
+        drawRoundedRect(ctx, 28, y + 19, 54, 54, 14);
+        ctx.stroke();
 
+        // App title + crisp meta line
         ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 23px sans-serif';
-        ctx.fillText(app.title.slice(0, 18), 102, y + 38);
+        ctx.font = '500 22px "Space Grotesk", sans-serif';
+        ctx.fillText(app.title.slice(0, 17), 96, y + 42);
 
-        ctx.fillStyle = '#94a3b8';
-        ctx.font = '18px sans-serif';
-        ctx.fillText(app.shortDescription.slice(0, 26), 102, y + 64);
+        const devLabel = (app.developedBy || 'Sandip Bhandari').split(/\s+/)[0];
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.85)';
+        ctx.font = '500 13px monospace';
+        ctx.fillText(`${(app.category || 'App').slice(0, 11)} · ${devLabel}`, 96, y + 66);
 
-        const badgeCol =
-          app.phase === 'live' ? '#10b981' : app.phase === 'production' ? '#f59e0b' : '#38bdf8';
-        ctx.fillStyle = badgeCol;
-        drawRoundedRect(ctx, 362, y + 24, 82, 30, 10);
-        ctx.fill();
-        ctx.fillStyle = '#071018';
-        ctx.textAlign = 'center';
-        ctx.font = 'bold 14px monospace';
-        ctx.fillText(
-          app.phase === 'live' ? 'LIVE' : app.phase === 'production' ? 'PROD' : 'TEST',
-          403,
-          y + 44,
-        );
+        // Minimal editorial status dot + label (no bulky solid rectangle!)
+        const dotCol =
+          app.phase === 'live' ? '#34d399' : app.phase === 'production' ? '#fbbf24' : '#38bdf8';
+        const phaseTxt =
+          app.phase === 'live' ? 'PUBLISHED' : app.phase === 'production' ? 'PRODUCTION' : 'TESTING';
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = dotCol;
+        ctx.font = '700 11px monospace';
+        ctx.fillText(`● ${phaseTxt}`, 452, y + 42);
+
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.6)';
+        ctx.font = '600 12px monospace';
+        ctx.fillText('LIVE DEMO ↗', 452, y + 66);
         ctx.textAlign = 'left';
       });
+
+      // Bottom closing hairline
+      const endY = 410 + showcaseList.length * 94;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+      ctx.beginPath();
+      ctx.moveTo(28, endY);
+      ctx.lineTo(452, endY);
+      ctx.stroke();
     }
 
-    // 5. CLICKABLE PROFILE LAUNCH BUTTON AT BOTTOM OF PHONE
-    const ctaGrad = ctx.createLinearGradient(22, 708, 458, 786);
-    ctaGrad.addColorStop(0, '#e11d48');
-    ctaGrad.addColorStop(1, '#be123c');
-    ctx.fillStyle = ctaGrad;
-    drawRoundedRect(ctx, 22, 708, 436, 78, 22);
-    ctx.fill();
+    // 7. HIGH-CONTRAST INVERTED EDITORIAL PILL CTA (MATCHING CONSOLE HERO BUTTON)
+    // Soft ambient crimson under-glow
+    const btnGlow = ctx.createRadialGradient(240, 756, 16, 240, 756, 150);
+    btnGlow.addColorStop(0, 'rgba(244, 63, 94, 0.32)');
+    btnGlow.addColorStop(1, 'rgba(5, 7, 11, 0)');
+    ctx.fillStyle = btnGlow;
+    ctx.fillRect(40, 690, 400, 120);
 
     ctx.fillStyle = '#ffffff';
+    drawRoundedRect(ctx, 44, 718, 392, 66, 33);
+    ctx.fill();
+
+    ctx.fillStyle = '#06070a';
     ctx.textAlign = 'center';
-    ctx.font = 'bold 23px monospace';
-    ctx.fillText('TAP TO OPEN PROFILE ↗', 240, 755);
-    ctx.textAlign = 'left';
+    ctx.font = '700 18px monospace';
+    ctx.fillText('OPEN SAMPADYAX CONSOLE  ↗', 240, 757);
 
     // Home indicator bar
-    ctx.fillStyle = 'rgba(255,255,255,0.4)';
-    drawRoundedRect(ctx, 174, 814, 132, 7, 4);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+    drawRoundedRect(ctx, 178, 814, 124, 5, 3);
     ctx.fill();
+    ctx.textAlign = 'left';
 
     tex.needsUpdate = true;
   };
 
   renderPhone();
 
-  if (profile.bannerUrl) {
-    bannerImg = new Image();
-    bannerImg.crossOrigin = 'anonymous';
-    bannerImg.onload = renderPhone;
-    bannerImg.src = profile.bannerUrl;
-  }
   if (profile.logoUrl) {
     logoImg = new Image();
     logoImg.crossOrigin = 'anonymous';
     logoImg.onload = renderPhone;
     logoImg.src = profile.logoUrl;
   }
-  const initialLive = apps.filter((a) => a.phase === 'live');
-  const initialShowcase = initialLive.length > 0 ? initialLive.slice(0, 3) : apps.slice(0, 3);
-  initialShowcase.forEach((app) => {
+  apps.slice(0, 3).forEach((app) => {
     if (app.logoUrl) {
       const img = new Image();
       img.crossOrigin = 'anonymous';

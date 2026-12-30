@@ -3,6 +3,8 @@ import {
   Award,
   Briefcase,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Cloud,
   Cpu,
   Download,
@@ -29,20 +31,22 @@ import type {
 } from '@/data/portfolio';
 import { AdminPlayConsoleTab } from './AdminPlayConsoleTab';
 import { AdminSkillsTab } from './AdminSkillsTab';
+import { VerticalGlassSidebar, type SidebarSection } from './AnimatedOptionDock';
+import { AdminGlassSelect, type GlassSelectOption } from './AdminGlassSelect';
 
 interface AdminPortalModalProps {
   onClose: () => void;
 }
 
 type AdminTab =
-  | 'cv'
   | 'profile'
+  | 'cv'
   | 'skills'
-  | 'play-console'
   | 'projects'
   | 'experience'
   | 'education'
-  | 'honours';
+  | 'honours'
+  | 'play-console';
 
 const ACCENT_PRESETS = [
   { name: 'Teal', dark: '#2dd4bf', light: '#0f766e' },
@@ -112,10 +116,16 @@ export function AdminPortalModal({ onClose }: AdminPortalModalProps) {
     logoutAdmin,
   } = usePortfolio();
 
-  const [tab, setTab] = useState<AdminTab>('cv');
+  const [tab, setTab] = useState<AdminTab>('profile');
   const [draft, setDraft] = useState<PortfolioData>(() => structuredClone(data));
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<{ kind: 'ok' | 'err'; msg: string } | null>(null);
+
+  // Clean distraction-free accordion state: only one item expanded at a time!
+  const [expandedProjectId, setExpandedProjectId] = useState<string | null>(null);
+  const [expandedExpId, setExpandedExpId] = useState<string | null>(null);
+  const [expandedEduId, setExpandedEduId] = useState<string | null>(null);
+  const [expandedHonourId, setExpandedHonourId] = useState<string | null>(null);
 
   // CV Upload form state
   const [cvLabel, setCvLabel] = useState('');
@@ -176,7 +186,7 @@ export function AdminPortalModal({ onClose }: AdminPortalModalProps) {
         if (cvFile.size > 700 * 1024) {
           showToast(
             'err',
-            `PDF is ${Math.round(cvFile.size / 1024)} KB. For Spark Free Tier direct upload, keep PDFs under 700 KB or paste a Google Drive / GitHub PDF link below!`,
+            `PDF is ${Math.round(cvFile.size / 1024)} KB. Keep direct PDFs under 700 KB or paste an external link below.`,
           );
           setCvBusy(false);
           return;
@@ -214,8 +224,8 @@ export function AdminPortalModal({ onClose }: AdminPortalModalProps) {
       showToast(
         'ok',
         cvMakeActive
-          ? 'CV uploaded & set as Active! All Download CV buttons now use it.'
-          : 'CV saved to archive without changing the current active CV.',
+          ? 'CV uploaded & set as Active across both views!'
+          : 'CV saved to archive without changing the active CV.',
       );
     } catch (err: unknown) {
       showToast('err', (err as { message?: string })?.message || 'CV upload failed.');
@@ -224,7 +234,7 @@ export function AdminPortalModal({ onClose }: AdminPortalModalProps) {
     }
   };
 
-  // Helper updaters for timeline groups
+  // Timeline CRUD helpers
   const updateTimelineItem = (id: string, patch: Partial<TimelineEntry>) => {
     setDraft((prev) => ({
       ...prev,
@@ -254,15 +264,21 @@ export function AdminPortalModal({ onClose }: AdminPortalModalProps) {
       period: `${new Date().getFullYear()} — PRESENT`,
       subtitle: kind === 'Education' ? 'University / Board' : undefined,
       current: kind === 'Work',
-      highlights: kind === 'Work' || kind === 'Internship' || kind === 'Education' ? ['Key achievement or coursework'] : undefined,
+      highlights:
+        kind === 'Work' || kind === 'Internship' || kind === 'Education'
+          ? ['Key achievement or coursework']
+          : undefined,
     };
     setDraft((prev) => ({
       ...prev,
       timeline: [newItem, ...prev.timeline],
     }));
+    if (kind === 'Work' || kind === 'Internship') setExpandedExpId(newItem.id);
+    if (kind === 'Education') setExpandedEduId(newItem.id);
+    if (kind === 'Certification' || kind === 'Achievement') setExpandedHonourId(newItem.id);
   };
 
-  // Helper updaters for Projects
+  // Projects CRUD helper
   const addProject = () => {
     const preset = ACCENT_PRESETS[draft.projects.length % ACCENT_PRESETS.length];
     const next: ProjectItem = {
@@ -281,6 +297,7 @@ export function AdminPortalModal({ onClose }: AdminPortalModalProps) {
       featured: true,
     };
     setDraft((prev) => ({ ...prev, projects: [next, ...prev.projects] }));
+    setExpandedProjectId(next.id);
   };
 
   const workItems = draft.timeline.filter((t) => t.kind === 'Work' || t.kind === 'Internship');
@@ -292,159 +309,142 @@ export function AdminPortalModal({ onClose }: AdminPortalModalProps) {
     [draft, data],
   );
 
-  const navSections: Array<{
-    groupLabel: string;
-    items: Array<{
-      id: AdminTab;
-      label: string;
-      desc: string;
-      icon: typeof FileText;
-      count?: number;
-      accent?: 'teal' | 'rose';
-    }>;
-  }> = [
-    {
-      groupLabel: '01 · Portfolio Core',
-      items: [
-        {
-          id: 'profile',
-          label: 'Profile & Contact',
-          desc: 'Photo, bio, location, links & contact info',
-          icon: User,
-        },
-        {
-          id: 'cv',
-          label: 'CV Archive',
-          desc: 'Upload multiple CVs & set active download',
-          icon: FileText,
-          count: cvs.length,
-        },
-        {
-          id: 'skills',
-          label: 'Technical Skills',
-          desc: 'Categories, subtitles, icons & skill titles',
-          icon: Cpu,
-          count: draft.skillGroups.length,
-        },
-      ],
-    },
-    {
-      groupLabel: '02 · Work & Journey',
-      items: [
-        {
-          id: 'projects',
-          label: 'Projects',
-          desc: '3D cabinet files & Simple View project cards',
-          icon: FolderKanban,
-          count: draft.projects.length,
-        },
-        {
-          id: 'experience',
-          label: 'Experience',
-          desc: 'Work history & internship timeline',
-          icon: Briefcase,
-          count: workItems.length,
-        },
-        {
-          id: 'education',
-          label: 'Education',
-          desc: 'Academic milestones & degrees',
-          icon: GraduationCap,
-          count: eduItems.length,
-        },
-        {
-          id: 'honours',
-          label: 'Honours & Certs',
-          desc: 'Certifications, awards & recognitions',
-          icon: Award,
-          count: honourItems.length,
-        },
-      ],
-    },
-    {
-      groupLabel: '03 · Play Console',
-      items: [
-        {
-          id: 'play-console',
-          label: 'SampadyaX Console',
-          desc: 'Studio emails, developers team & apps',
-          icon: Smartphone,
-          count: playConsoleApps.length,
-          accent: 'rose',
-        },
-      ],
-    },
-  ];
+  const roleTypeOptions: GlassSelectOption[] = useMemo(
+    () => [
+      {
+        value: 'Work',
+        label: 'Full-Time / Work',
+        subtitle: 'Professional employment or contract role',
+        dotClass: 'bg-teal-400 text-teal-400',
+        icon: <Briefcase className="h-3.5 w-3.5 text-teal-300" />,
+      },
+      {
+        value: 'Internship',
+        label: 'Internship',
+        subtitle: 'Engineering internship or fellowship',
+        dotClass: 'bg-sky-400 text-sky-400',
+        icon: <Sparkles className="h-3.5 w-3.5 text-sky-300" />,
+      },
+    ],
+    [],
+  );
 
-  const activeNavMeta = useMemo(() => {
-    for (const sec of navSections) {
-      const found = sec.items.find((i) => i.id === tab);
-      if (found) return { groupLabel: sec.groupLabel, ...found };
-    }
-    return {
-      groupLabel: '01 · Portfolio Core',
-      id: 'cv' as AdminTab,
-      label: 'CV Archive',
-      desc: '',
-      icon: FileText,
-    };
-  }, [tab, navSections]);
+  const honourTypeOptions: GlassSelectOption[] = useMemo(
+    () => [
+      {
+        value: 'Certification',
+        label: 'Certification',
+        subtitle: 'Course, cloud, or technical credential',
+        dotClass: 'bg-teal-400 text-teal-400',
+        icon: <CheckCircle2 className="h-3.5 w-3.5 text-teal-300" />,
+      },
+      {
+        value: 'Achievement',
+        label: 'Honour / Award',
+        subtitle: 'Recognition, hackathon, or scholarship',
+        dotClass: 'bg-amber-400 text-amber-400',
+        icon: <Award className="h-3.5 w-3.5 text-amber-300" />,
+      },
+    ],
+    [],
+  );
+
+  const sidebarSections: SidebarSection[] = useMemo(
+    () => [
+      {
+        groupLabel: '01 · Portfolio Core',
+        items: [
+          { id: 'profile', label: 'Profile & Contact', icon: User, accent: 'teal' },
+          { id: 'cv', label: 'CV Archive', icon: FileText, count: cvs.length + 1, accent: 'teal' },
+          { id: 'skills', label: 'Technical Skills', icon: Cpu, count: draft.skillGroups.length, accent: 'teal' },
+        ],
+      },
+      {
+        groupLabel: '02 · Work & Journey',
+        items: [
+          { id: 'projects', label: 'Projects', icon: FolderKanban, count: draft.projects.length, accent: 'teal' },
+          { id: 'experience', label: 'Experience', icon: Briefcase, count: workItems.length, accent: 'teal' },
+          { id: 'education', label: 'Education', icon: GraduationCap, count: eduItems.length, accent: 'sky' },
+          { id: 'honours', label: 'Honours & Certs', icon: Award, count: honourItems.length, accent: 'amber' },
+        ],
+      },
+      {
+        groupLabel: '03 · Play Console',
+        items: [
+          {
+            id: 'play-console',
+            label: 'SampadyaX Console',
+            icon: Smartphone,
+            count: playConsoleApps.length,
+            accent: 'rose',
+          },
+        ],
+      },
+    ],
+    [
+      cvs.length,
+      draft.skillGroups.length,
+      draft.projects.length,
+      workItems.length,
+      eduItems.length,
+      honourItems.length,
+      playConsoleApps.length,
+    ],
+  );
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/82 p-2 backdrop-blur-2xl sm:p-5 animate-[fadeIn_200ms_ease-out]">
-      <div className="admin-modal-enter relative flex h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-3xl border border-white/15 bg-slate-900/95 text-slate-100 shadow-[0_32px_100px_rgba(0,0,0,0.75)]">
-        {/* Subtle Ambient Studio Glow Orbs */}
+      <div className="admin-modal-enter relative flex h-[93vh] w-full max-w-6xl flex-col overflow-hidden rounded-[28px] border border-white/12 bg-[#0b1120]/96 text-slate-100 shadow-[0_36px_110px_rgba(0,0,0,0.8)]">
+        {/* Subtle Ambient Corner Glows */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-teal-500/12 blur-3xl"
+          className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-teal-500/10 blur-3xl"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-24 -right-24 h-72 w-72 rounded-full bg-rose-500/12 blur-3xl"
+          className="pointer-events-none absolute -bottom-24 -right-24 h-72 w-72 rounded-full bg-rose-500/10 blur-3xl"
         />
 
-        {/* Top Admin Command Bar */}
-        <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-slate-950/80 px-4 py-3.5 backdrop-blur-xl sm:px-6">
-          <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-400/25 to-cyan-500/20 font-mono text-xs font-extrabold text-teal-200 ring-1 ring-teal-400/40 shadow-inner">
+        {/* ═══ TOP COMMAND BAR ═══ */}
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-slate-950/80 px-5 py-4 backdrop-blur-xl sm:px-7">
+          <div className="flex items-center gap-3.5">
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-400/25 to-cyan-500/20 font-mono text-xs font-extrabold text-teal-200 ring-1 ring-teal-400/40">
               SB
             </span>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-[var(--font-display)] text-sm font-extrabold tracking-tight text-white sm:text-base">
+                <h2 className="font-[var(--font-display)] text-base font-extrabold tracking-tight text-white">
                   Studio Admin Command Center
                 </h2>
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-300 ring-1 ring-emerald-500/30">
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-300 ring-1 ring-emerald-500/30">
                   <Cloud className="h-3 w-3" />
-                  {syncSource === 'firebase' ? 'Spark Live' : 'Ready to Sync'}
+                  {syncSource === 'firebase' ? 'Spark Live' : 'Ready'}
                 </span>
                 {hasUnsavedChanges && tab !== 'play-console' && tab !== 'cv' && (
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-2.5 py-0.5 font-mono text-[10px] font-bold text-amber-300 ring-1 ring-amber-400/35">
                     <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
-                    Unsaved Edits
+                    Unsaved Changes
                   </span>
                 )}
               </div>
-              <p className="text-[11px] text-slate-400">
-                {user?.email} · Changes publish live to 3D Studio, Simple View &amp; Play Console
-              </p>
+              <p className="mt-0.5 text-xs text-slate-400">{user?.email}</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             {tab === 'play-console' ? (
-              <span className="hidden items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 font-mono text-[10px] font-semibold text-rose-200 sm:inline-flex">
-                <Sparkles className="h-3 w-3 text-rose-400" />
-                <span>Console saves inside each tab</span>
+              <span className="hidden items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 font-mono text-[11px] font-semibold text-rose-200 sm:inline-flex">
+                <Sparkles className="h-3.5 w-3.5 text-rose-400" />
+                <span>Console saves per section</span>
               </span>
             ) : (
               <button
                 type="button"
                 onClick={handleSaveDraft}
                 disabled={saving}
-                className={`console-snappy inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-xs font-extrabold shadow-md disabled:opacity-60 cursor-pointer ${
+                className={`console-snappy inline-flex h-10 items-center gap-2 rounded-xl px-4 text-xs font-extrabold shadow-md disabled:opacity-60 cursor-pointer ${
                   hasUnsavedChanges
-                    ? 'bg-gradient-to-r from-teal-400 via-cyan-400 to-emerald-400 text-slate-950 shadow-teal-400/30 hover:-translate-y-0.5'
+                    ? 'bg-gradient-to-r from-teal-400 via-cyan-400 to-emerald-400 text-slate-950 shadow-teal-400/25 hover:-translate-y-0.5'
                     : 'bg-white/10 text-white hover:bg-white/15'
                 }`}
               >
@@ -459,7 +459,7 @@ export function AdminPortalModal({ onClose }: AdminPortalModalProps) {
                 onClose();
               }}
               title="Sign out of Admin Portal"
-              className="console-snappy inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 text-xs font-medium text-slate-300 hover:border-rose-400/50 hover:text-rose-200 cursor-pointer"
+              className="console-snappy inline-flex h-10 items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3.5 text-xs font-medium text-slate-300 hover:border-rose-400/50 hover:text-rose-200 cursor-pointer"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Sign Out</span>
@@ -468,17 +468,17 @@ export function AdminPortalModal({ onClose }: AdminPortalModalProps) {
               type="button"
               onClick={onClose}
               aria-label="Close Admin Portal"
-              className="console-snappy flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:border-teal-400/50 hover:text-white cursor-pointer"
+              className="console-snappy flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:border-teal-400/50 hover:text-white cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
         </div>
 
-        {/* Toast Notification */}
+        {/* Toast Banner */}
         {toast && (
           <div
-            className={`relative z-10 flex items-center gap-2 border-b px-6 py-2.5 text-xs font-semibold animate-[fadeIn_180ms_ease-out] ${
+            className={`relative z-10 flex items-center gap-2.5 border-b px-6 py-3 text-xs font-semibold animate-[fadeIn_180ms_ease-out] ${
               toast.kind === 'ok'
                 ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-200'
                 : 'border-rose-500/30 bg-rose-500/15 text-rose-200'
@@ -489,1097 +489,1325 @@ export function AdminPortalModal({ onClose }: AdminPortalModalProps) {
           </div>
         )}
 
-        {/* Body: Grouped Distraction-Free Sidebar + Focused Animated Workspace */}
+        {/* ═══ BODY: VERTICAL GLASSY SIDEBAR + SPACIOUS WORKSPACE ═══ */}
         <div className="relative z-10 flex min-h-0 flex-1 flex-col md:flex-row">
-          {/* Grouped Section Sidebar */}
-          <nav className="cinema-scroll flex shrink-0 gap-2 overflow-x-auto border-b border-white/10 bg-slate-950/55 p-2.5 md:w-64 md:flex-col md:gap-4 md:overflow-y-auto md:border-b-0 md:border-r md:p-4">
-            {navSections.map((sec) => (
-              <div key={sec.groupLabel} className="flex shrink-0 items-center gap-1.5 md:flex-col md:items-stretch md:gap-1">
-                <p className="hidden px-2.5 pb-1 font-mono text-[10px] font-bold uppercase tracking-widest text-slate-500 md:block">
-                  {sec.groupLabel}
-                </p>
-                {sec.items.map((item) => {
-                  const Icon = item.icon;
-                  const active = tab === item.id;
-                  const isRose = item.accent === 'rose';
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => setTab(item.id)}
-                      className={`console-snappy flex shrink-0 items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold cursor-pointer ${
-                        active
-                          ? isRose
-                            ? 'bg-gradient-to-r from-rose-500/25 to-red-500/15 text-rose-100 ring-1 ring-rose-400/45 shadow-md shadow-rose-500/10'
-                            : 'bg-gradient-to-r from-teal-500/22 to-cyan-500/12 text-teal-100 ring-1 ring-teal-400/45 shadow-md shadow-teal-500/10'
-                          : 'text-slate-400 hover:bg-white/6 hover:text-slate-100'
-                      }`}
-                    >
-                      <span className="flex items-center gap-2.5">
-                        <Icon
-                          className={`h-4 w-4 ${
-                            active
-                              ? isRose
-                                ? 'text-rose-300'
-                                : 'text-teal-300'
-                              : 'text-slate-500'
-                          }`}
-                        />
-                        <span>{item.label}</span>
-                      </span>
-                      {item.count !== undefined && (
-                        <span
-                          className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] ${
-                            active
-                              ? isRose
-                                ? 'bg-rose-400/25 text-rose-100'
-                                : 'bg-teal-400/25 text-teal-100'
-                              : 'bg-white/8 text-slate-400'
-                          }`}
-                        >
-                          {item.count}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            ))}
-          </nav>
+          <VerticalGlassSidebar
+            sections={sidebarSections}
+            activeId={tab}
+            onSelect={(id) => setTab(id as AdminTab)}
+          />
 
-          {/* Main Focused Workspace */}
-          <div className="cinema-scroll min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
-            {/* Focused Section Context Strip */}
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-slate-950/45 px-4 py-3">
-              <div>
-                <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-teal-300/90">
-                  {activeNavMeta.groupLabel}
-                </p>
-                <p className="mt-0.5 text-xs text-slate-300">
-                  <strong className="text-white">{activeNavMeta.label}</strong>
-                  {activeNavMeta.desc ? ` — ${activeNavMeta.desc}` : ''}
-                </p>
-              </div>
-            </div>
-
-            <div key={tab} className="admin-panel-enter">
-            {/* 1. CV ARCHIVE & ACTIVE STATUS MANAGER */}
-            {tab === 'cv' && (
-              <div className="space-y-6">
-                <div className="flex flex-wrap items-center justify-between gap-3">
+          {/* Main Spacious Workspace */}
+          <div className="cinema-scroll min-h-0 flex-1 overflow-y-auto px-5 py-6 sm:px-8 sm:py-7">
+            <div key={tab} className="admin-panel-enter mx-auto max-w-4xl">
+              {/* ═══ TAB 1: PROFILE, PHOTO, LOCATION & CONTACT ═══ */}
+              {tab === 'profile' && (
+                <div className="space-y-6">
                   <div>
-                    <h3 className="font-[var(--font-display)] text-lg font-bold text-white">
-                      CV Multi-Version Manager
+                    <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-teal-400">
+                      01 · Portfolio Core
+                    </p>
+                    <h3 className="mt-1 font-[var(--font-display)] text-xl font-extrabold text-white">
+                      Profile, Photo &amp; Contact
                     </h3>
-                    <p className="text-xs text-slate-400">
-                      Upload new CVs without deleting older ones. Toggle which CV is <strong>Active</strong> to control the main download across 3D &amp; Simple Views.
+                    <p className="mt-1 text-xs text-slate-400">
+                      Syncs cleanly to your Simple View Hero, 3D Hanging Photo Frame, 3D Intro Desktop &amp; Contact Station.
                     </p>
                   </div>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => previewActiveCv()}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-medium text-white hover:border-teal-400 cursor-pointer"
-                    >
-                      <Eye className="h-3.5 w-3.5" />
-                      <span>Preview Active</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => downloadActiveCv()}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3 py-2 text-xs font-bold text-slate-950 hover:opacity-90 cursor-pointer"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      <span>Download Active</span>
-                    </button>
-                  </div>
-                </div>
 
-                {/* Upload New CV Card */}
-                <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-4 sm:p-5 space-y-4">
-                  <h4 className="font-mono text-xs font-bold uppercase tracking-wider text-teal-300">
-                    Upload New CV Version (Spark Free Tier)
-                  </h4>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div>
-                      <label className="mb-1 block text-[11px] text-slate-400">Version Label</label>
-                      <input
-                        type="text"
-                        value={cvLabel}
-                        onChange={(e) => setCvLabel(e.target.value)}
-                        placeholder="e.g., Flutter & Backend CV 2026"
-                        className="h-10 w-full rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white outline-none focus:border-teal-400"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-[11px] text-slate-400">Notes (optional)</label>
-                      <input
-                        type="text"
-                        value={cvNotes}
-                        onChange={(e) => setCvNotes(e.target.value)}
-                        placeholder="e.g., Tailored for senior mobile roles"
-                        className="h-10 w-full rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white outline-none focus:border-teal-400"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div>
-                      <label className="mb-1 block text-[11px] text-slate-400">
-                        Upload PDF File (up to 700 KB — stored directly in Firestore)
-                      </label>
-                      <label className="flex h-10 cursor-pointer items-center justify-between rounded-xl border border-dashed border-teal-400/40 bg-teal-500/5 px-3 text-xs text-teal-200 hover:bg-teal-500/10">
-                        <span className="truncate">
-                          {cvFile ? `${cvFile.name} (${Math.round(cvFile.size / 1024)} KB)` : 'Choose PDF file...'}
-                        </span>
-                        <Upload className="h-4 w-4 shrink-0" />
+                  {/* Card A: Portrait Photo */}
+                  <div className="admin-card flex flex-col items-start gap-5 p-6 sm:flex-row sm:items-center">
+                    <img
+                      src={draft.profile.photoUrl}
+                      alt={draft.profile.name}
+                      className="h-28 w-24 shrink-0 rounded-2xl border border-white/15 object-cover object-top shadow-lg"
+                    />
+                    <div className="w-full flex-1 space-y-3">
+                      <div>
+                        <h4 className="text-sm font-bold text-white">Profile Portrait Photo</h4>
+                        <p className="mt-0.5 text-xs text-slate-400">
+                          Upload a new photo (auto-compressed for Spark Free Tier) or paste an HTTPS URL.
+                        </p>
+                      </div>
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                        <label className="console-snappy inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-teal-400/20 px-4 text-xs font-bold text-teal-200 ring-1 ring-teal-400/40 hover:bg-teal-400/30">
+                          <Upload className="h-3.5 w-3.5" />
+                          <span>Upload Photo</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={handlePhotoUpload}
+                          />
+                        </label>
                         <input
-                          type="file"
-                          accept="application/pdf,.pdf"
-                          className="hidden"
-                          onChange={(e) => setCvFile(e.target.files?.[0] || null)}
+                          type="text"
+                          value={
+                            draft.profile.photoUrl.startsWith('data:')
+                              ? '(Uploaded compressed photo)'
+                              : draft.profile.photoUrl
+                          }
+                          onChange={(e) =>
+                            setDraft((p) => ({
+                              ...p,
+                              profile: { ...p.profile, photoUrl: e.target.value },
+                            }))
+                          }
+                          placeholder="Or paste photo URL..."
+                          className="admin-input"
                         />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Card B: Identity & Location */}
+                  <div className="admin-card p-6 space-y-5">
+                    <h4 className="font-mono text-xs font-bold uppercase tracking-wider text-teal-300">
+                      Identity &amp; Location
+                    </h4>
+                    <div className="grid gap-5 sm:grid-cols-2">
+                      <div>
+                        <label className="admin-label">Full Name</label>
+                        <input
+                          type="text"
+                          value={draft.profile.name}
+                          onChange={(e) =>
+                            setDraft((p) => ({
+                              ...p,
+                              profile: { ...p.profile, name: e.target.value },
+                            }))
+                          }
+                          className="admin-input"
+                        />
+                      </div>
+                      <div>
+                        <label className="admin-label">Professional Title</label>
+                        <input
+                          type="text"
+                          value={draft.profile.title}
+                          onChange={(e) =>
+                            setDraft((p) => ({
+                              ...p,
+                              profile: { ...p.profile, title: e.target.value },
+                            }))
+                          }
+                          className="admin-input"
+                        />
+                      </div>
+                      <div>
+                        <label className="admin-label">Location (City, Country)</label>
+                        <input
+                          type="text"
+                          value={draft.profile.location}
+                          onChange={(e) =>
+                            setDraft((p) => ({
+                              ...p,
+                              profile: { ...p.profile, location: e.target.value },
+                            }))
+                          }
+                          placeholder="Kathmandu, Nepal"
+                          className="admin-input"
+                        />
+                      </div>
+                      <div>
+                        <label className="admin-label">Country Badge</label>
+                        <input
+                          type="text"
+                          value={draft.profile.countryTag}
+                          onChange={(e) =>
+                            setDraft((p) => ({
+                              ...p,
+                              profile: { ...p.profile, countryTag: e.target.value },
+                            }))
+                          }
+                          placeholder="NEPAL"
+                          className="admin-input"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="admin-label">Short Intro Bio</label>
+                      <textarea
+                        rows={3}
+                        value={draft.profile.shortIntro}
+                        onChange={(e) =>
+                          setDraft((p) => ({
+                            ...p,
+                            profile: { ...p.profile, shortIntro: e.target.value },
+                          }))
+                        }
+                        className="admin-textarea"
+                      />
+                    </div>
+
+                    <div className="grid items-end gap-5 sm:grid-cols-2">
+                      <div>
+                        <label className="admin-label">Availability Banner Text</label>
+                        <input
+                          type="text"
+                          value={draft.profile.availabilityText}
+                          onChange={(e) =>
+                            setDraft((p) => ({
+                              ...p,
+                              profile: { ...p.profile, availabilityText: e.target.value },
+                            }))
+                          }
+                          className="admin-input"
+                        />
+                      </div>
+                      <label className="flex h-[2.7rem] items-center gap-2.5 rounded-xl border border-white/10 bg-slate-900/60 px-4 text-xs font-medium text-slate-200 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={draft.profile.available}
+                          onChange={(e) =>
+                            setDraft((p) => ({
+                              ...p,
+                              profile: { ...p.profile, available: e.target.checked },
+                            }))
+                          }
+                          className="h-4 w-4 rounded accent-teal-400"
+                        />
+                        <span>Show &quot;Open to Opportunities&quot; badge</span>
                       </label>
+                    </div>
+                  </div>
+
+                  {/* Card C: Contact Channels */}
+                  <div className="admin-card p-6 space-y-5">
+                    <h4 className="font-mono text-xs font-bold uppercase tracking-wider text-amber-300">
+                      Portfolio Contact Channels
+                    </h4>
+                    <div className="grid gap-5 sm:grid-cols-3">
+                      <div>
+                        <label className="admin-label">Email Address</label>
+                        <input
+                          type="email"
+                          value={draft.profile.email}
+                          onChange={(e) =>
+                            setDraft((p) => ({
+                              ...p,
+                              profile: { ...p.profile, email: e.target.value },
+                            }))
+                          }
+                          className="admin-input"
+                        />
+                      </div>
+                      <div>
+                        <label className="admin-label">Phone Number</label>
+                        <input
+                          type="text"
+                          value={draft.profile.phone}
+                          onChange={(e) =>
+                            setDraft((p) => ({
+                              ...p,
+                              profile: { ...p.profile, phone: e.target.value },
+                            }))
+                          }
+                          className="admin-input"
+                        />
+                      </div>
+                      <div>
+                        <label className="admin-label">Personal Website</label>
+                        <input
+                          type="url"
+                          value={draft.profile.website}
+                          onChange={(e) =>
+                            setDraft((p) => ({
+                              ...p,
+                              profile: { ...p.profile, website: e.target.value },
+                            }))
+                          }
+                          className="admin-input"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Card D: About Me Book Copy */}
+                  <div className="admin-card p-6 space-y-5">
+                    <h4 className="font-mono text-xs font-bold uppercase tracking-wider text-sky-300">
+                      About Me Story (3D Bio Book &amp; Simple View)
+                    </h4>
+                    <div>
+                      <label className="admin-label">Section Headline</label>
+                      <input
+                        type="text"
+                        value={draft.about.headline}
+                        onChange={(e) =>
+                          setDraft((p) => ({
+                            ...p,
+                            about: { ...p.about, headline: e.target.value },
+                          }))
+                        }
+                        className="admin-input"
+                      />
                     </div>
                     <div>
-                      <label className="mb-1 block text-[11px] text-slate-400">
-                        Or External PDF Link (for PDFs &gt; 700 KB)
-                      </label>
-                      <input
-                        type="url"
-                        value={cvExternalUrl}
-                        onChange={(e) => setCvExternalUrl(e.target.value)}
-                        placeholder="https://drive.google.com/..."
-                        className="h-10 w-full rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white outline-none focus:border-teal-400"
+                      <label className="admin-label">Background &amp; Introduction</label>
+                      <textarea
+                        rows={3}
+                        value={draft.about.intro}
+                        onChange={(e) =>
+                          setDraft((p) => ({
+                            ...p,
+                            about: { ...p.about, intro: e.target.value },
+                          }))
+                        }
+                        className="admin-textarea"
+                      />
+                    </div>
+                    <div>
+                      <label className="admin-label">Engineering Philosophy</label>
+                      <textarea
+                        rows={2}
+                        value={draft.about.philosophy}
+                        onChange={(e) =>
+                          setDraft((p) => ({
+                            ...p,
+                            about: { ...p.about, philosophy: e.target.value },
+                          }))
+                        }
+                        className="admin-textarea"
                       />
                     </div>
                   </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={cvMakeActive}
-                        onChange={(e) => setCvMakeActive(e.target.checked)}
-                        className="h-4 w-4 rounded accent-teal-400"
-                      />
-                      <span>Set this CV as Active immediately</span>
-                    </label>
-                    <button
-                      type="button"
-                      disabled={cvBusy}
-                      onClick={handleCvUpload}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-teal-400 px-4 py-2 text-xs font-bold text-slate-950 hover:opacity-95 disabled:opacity-60 cursor-pointer"
-                    >
-                      <Upload className="h-3.5 w-3.5" />
-                      <span>{cvBusy ? 'Uploading...' : 'Save CV Version'}</span>
-                    </button>
-                  </div>
                 </div>
+              )}
 
-                {/* Stored CV Versions List */}
-                <div className="space-y-3">
-                  <h4 className="font-mono text-xs font-bold uppercase tracking-wider text-slate-400">
-                    Saved CV Versions ({cvs.length + 1})
-                  </h4>
+              {/* ═══ TAB 2: CV ARCHIVE & ACTIVE STATUS MANAGER ═══ */}
+              {tab === 'cv' && (
+                <div className="space-y-6">
+                  <div className="flex flex-wrap items-end justify-between gap-4">
+                    <div>
+                      <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-teal-400">
+                        01 · Portfolio Core
+                      </p>
+                      <h3 className="mt-1 font-[var(--font-display)] text-xl font-extrabold text-white">
+                        CV Multi-Version Archive
+                      </h3>
+                      <p className="mt-1 text-xs text-slate-400">
+                        Keep multiple CV versions safely stored and toggle which one is Active for downloads.
+                      </p>
+                    </div>
+                    <div className="flex gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => previewActiveCv()}
+                        className="console-snappy inline-flex h-10 items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-4 text-xs font-semibold text-white hover:border-teal-400 cursor-pointer"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                        <span>Preview Active</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => downloadActiveCv()}
+                        className="console-snappy inline-flex h-10 items-center gap-1.5 rounded-xl bg-amber-400 px-4 text-xs font-bold text-slate-950 hover:opacity-90 cursor-pointer"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        <span>Download Active</span>
+                      </button>
+                    </div>
+                  </div>
 
-                  {cvsLoading && <p className="text-xs text-slate-400">Loading CV archive...</p>}
+                  {/* Upload New CV Card */}
+                  <div className="admin-card p-6 space-y-5">
+                    <h4 className="font-mono text-xs font-bold uppercase tracking-wider text-teal-300">
+                      Upload New CV Version
+                    </h4>
+                    <div className="grid gap-5 sm:grid-cols-2">
+                      <div>
+                        <label className="admin-label">Version Label</label>
+                        <input
+                          type="text"
+                          value={cvLabel}
+                          onChange={(e) => setCvLabel(e.target.value)}
+                          placeholder="e.g., Flutter & Backend CV 2026"
+                          className="admin-input"
+                        />
+                      </div>
+                      <div>
+                        <label className="admin-label">Notes (optional)</label>
+                        <input
+                          type="text"
+                          value={cvNotes}
+                          onChange={(e) => setCvNotes(e.target.value)}
+                          placeholder="e.g., Tailored for senior mobile roles"
+                          className="admin-input"
+                        />
+                      </div>
+                      <div>
+                        <label className="admin-label">Upload PDF File (max 700 KB)</label>
+                        <label className="flex h-[2.7rem] cursor-pointer items-center justify-between rounded-[0.85rem] border border-dashed border-teal-400/40 bg-teal-500/8 px-3.5 text-xs text-teal-200 hover:bg-teal-500/15">
+                          <span className="truncate">
+                            {cvFile
+                              ? `${cvFile.name} (${Math.round(cvFile.size / 1024)} KB)`
+                              : 'Choose PDF file...'}
+                          </span>
+                          <Upload className="h-4 w-4 shrink-0" />
+                          <input
+                            type="file"
+                            accept="application/pdf,.pdf"
+                            className="hidden"
+                            onChange={(e) => setCvFile(e.target.files?.[0] || null)}
+                          />
+                        </label>
+                      </div>
+                      <div>
+                        <label className="admin-label">Or External PDF Link (&gt; 700 KB)</label>
+                        <input
+                          type="url"
+                          value={cvExternalUrl}
+                          onChange={(e) => setCvExternalUrl(e.target.value)}
+                          placeholder="https://drive.google.com/..."
+                          className="admin-input"
+                        />
+                      </div>
+                    </div>
 
-                  {cvs.map((cv) => (
+                    <div className="flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-4">
+                      <label className="inline-flex items-center gap-2.5 text-xs font-medium text-slate-200 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={cvMakeActive}
+                          onChange={(e) => setCvMakeActive(e.target.checked)}
+                          className="h-4 w-4 rounded accent-teal-400"
+                        />
+                        <span>Set this CV as Active immediately</span>
+                      </label>
+                      <button
+                        type="button"
+                        disabled={cvBusy}
+                        onClick={handleCvUpload}
+                        className="console-snappy inline-flex h-10 items-center gap-2 rounded-xl bg-teal-400 px-5 text-xs font-extrabold text-slate-950 hover:opacity-95 disabled:opacity-60 cursor-pointer"
+                      >
+                        <Upload className="h-3.5 w-3.5" />
+                        <span>{cvBusy ? 'Uploading...' : 'Save CV Version'}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Saved CV List */}
+                  <div className="space-y-3.5">
+                    <h4 className="font-mono text-xs font-bold uppercase tracking-wider text-slate-400">
+                      Stored CV Versions ({cvs.length + 1})
+                    </h4>
+
+                    {cvsLoading && <p className="text-xs text-slate-400">Loading CV archive...</p>}
+
+                    {cvs.map((cv) => (
+                      <div
+                        key={cv.id}
+                        className={`flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-5 ${
+                          cv.active
+                            ? 'border-emerald-400/40 bg-emerald-500/10'
+                            : 'border-white/10 bg-slate-950/60'
+                        }`}
+                      >
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2.5">
+                            <span className="text-sm font-bold text-white">{cv.label}</span>
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                                cv.active
+                                  ? 'bg-emerald-500 text-slate-950'
+                                  : 'bg-white/10 text-slate-400'
+                              }`}
+                            >
+                              {cv.active ? 'Active' : 'Archived'}
+                            </span>
+                          </div>
+                          <p className="font-mono text-[11px] text-slate-400">
+                            {cv.filename} · {cv.sizeLabel} ·{' '}
+                            {new Date(cv.uploadedAt).toLocaleDateString()}
+                          </p>
+                          {cv.notes && <p className="text-xs text-slate-300">{cv.notes}</p>}
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          {!cv.active && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await setActiveCv(cv.id);
+                                showToast('ok', `"${cv.label}" is now the Active CV!`);
+                              }}
+                              className="rounded-xl bg-teal-400/20 px-3.5 py-2 text-xs font-semibold text-teal-200 ring-1 ring-teal-400/40 hover:bg-teal-400/30 cursor-pointer"
+                            >
+                              Set Active
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await deleteCvRecord(cv.id);
+                              showToast('ok', `Deleted CV "${cv.label}".`);
+                            }}
+                            className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-2.5 text-rose-300 hover:bg-rose-500/20 cursor-pointer"
+                            title="Delete CV version"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+
                     <div
-                      key={cv.id}
-                      className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 ${
-                        cv.active
+                      className={`flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-5 ${
+                        !draft.profile.activeCvId
                           ? 'border-emerald-400/40 bg-emerald-500/10'
-                          : 'border-white/10 bg-slate-950/50'
+                          : 'border-white/10 bg-slate-950/60'
                       }`}
                     >
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-bold text-white">{cv.label}</span>
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2.5">
+                          <span className="text-sm font-bold text-white">Default Bundled CV</span>
                           <span
-                            className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${
-                              cv.active
+                            className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                              !draft.profile.activeCvId
                                 ? 'bg-emerald-500 text-slate-950'
                                 : 'bg-white/10 text-slate-400'
                             }`}
                           >
-                            {cv.active ? 'Active' : 'Archived'}
+                            {!draft.profile.activeCvId ? 'Active' : 'Fallback'}
                           </span>
                         </div>
-                        <p className="mt-0.5 font-mono text-[11px] text-slate-400">
-                          {cv.filename} · {cv.sizeLabel} · {new Date(cv.uploadedAt).toLocaleDateString()}
+                        <p className="font-mono text-[11px] text-slate-400">
+                          Sandip-Bhandari-CV.pdf · 141 KB · Built-in asset
                         </p>
-                        {cv.notes && <p className="mt-1 text-xs text-slate-300">{cv.notes}</p>}
                       </div>
-
-                      <div className="flex items-center gap-2">
-                        {!cv.active && (
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              await setActiveCv(cv.id);
-                              showToast('ok', `"${cv.label}" is now the Active CV!`);
-                            }}
-                            className="rounded-xl bg-teal-400/20 px-3 py-1.5 text-xs font-semibold text-teal-200 ring-1 ring-teal-400/40 hover:bg-teal-400/30 cursor-pointer"
-                          >
-                            Set Active
-                          </button>
-                        )}
+                      {draft.profile.activeCvId && (
                         <button
                           type="button"
                           onClick={async () => {
-                            await deleteCvRecord(cv.id);
-                            showToast('ok', `Deleted CV "${cv.label}".`);
+                            await savePortfolio({
+                              ...draft,
+                              profile: {
+                                ...draft.profile,
+                                activeCvId: '',
+                                cvUrl: './assets/Sandip-Bhandari-CV.pdf',
+                                cvFilename: 'Sandip-Bhandari-CV.pdf',
+                                cvSizeLabel: '141 KB · PDF',
+                              },
+                            });
+                            showToast('ok', 'Switched active CV back to default bundled PDF.');
                           }}
-                          className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-2 text-rose-300 hover:bg-rose-500/20 cursor-pointer"
-                          title="Delete CV version"
+                          className="rounded-xl bg-white/10 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-white/15 cursor-pointer"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          Use Default
                         </button>
-                      </div>
+                      )}
                     </div>
-                  ))}
+                  </div>
+                </div>
+              )}
 
-                  {/* Bundled Default CV fallback entry */}
-                  <div
-                    className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 ${
-                      !draft.profile.activeCvId
-                        ? 'border-emerald-400/40 bg-emerald-500/10'
-                        : 'border-white/10 bg-slate-950/50'
-                    }`}
-                  >
+              {/* ═══ TAB 3: TECHNICAL SKILLS ═══ */}
+              {tab === 'skills' && (
+                <AdminSkillsTab
+                  skillGroups={draft.skillGroups}
+                  onChange={(nextGroups) =>
+                    setDraft((prev) => ({ ...prev, skillGroups: nextGroups }))
+                  }
+                  onToast={showToast}
+                />
+              )}
+
+              {/* ═══ TAB 4: PROJECTS (CLEAN COLLAPSIBLE ACCORDION CARDS!) ═══ */}
+              {tab === 'projects' && (
+                <div className="space-y-6">
+                  <div className="flex flex-wrap items-end justify-between gap-4">
                     <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold text-white">Default Bundled CV</span>
-                        <span
-                          className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${
-                            !draft.profile.activeCvId
-                              ? 'bg-emerald-500 text-slate-950'
-                              : 'bg-white/10 text-slate-400'
-                          }`}
-                        >
-                          {!draft.profile.activeCvId ? 'Active' : 'Fallback'}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 font-mono text-[11px] text-slate-400">
-                        Sandip-Bhandari-CV.pdf · 141 KB · Built-in asset
+                      <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-teal-400">
+                        02 · Work &amp; Journey
+                      </p>
+                      <h3 className="mt-1 font-[var(--font-display)] text-xl font-extrabold text-white">
+                        Projects ({draft.projects.length})
+                      </h3>
+                      <p className="mt-1 text-xs text-slate-400">
+                        Click any project card to expand &amp; edit. Syncs to both the 3D Projects Cabinet and Simple View.
                       </p>
                     </div>
-                    {draft.profile.activeCvId && (
+                    <button
+                      type="button"
+                      onClick={addProject}
+                      className="console-snappy inline-flex h-10 items-center gap-1.5 rounded-xl bg-teal-400 px-4 text-xs font-extrabold text-slate-950 hover:opacity-95 cursor-pointer"
+                    >
+                      <Plus className="h-4 w-4" />
+                      <span>Add Project</span>
+                    </button>
+                  </div>
+
+                  <div className="space-y-3.5">
+                    {draft.projects.map((proj, idx) => {
+                      const isOpen = expandedProjectId === proj.id;
+                      return (
+                        <div key={proj.id} className="admin-card overflow-hidden">
+                          {/* Compact Clean Summary Row */}
+                          <div className="flex items-center justify-between gap-4 px-5 py-4">
+                            <button
+                              type="button"
+                              onClick={() => setExpandedProjectId(isOpen ? null : proj.id)}
+                              className="flex min-w-0 flex-1 items-center gap-3.5 text-left cursor-pointer"
+                            >
+                              <span
+                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl font-mono text-xs font-extrabold text-slate-950"
+                                style={{ backgroundColor: proj.accentDark || '#2dd4bf' }}
+                              >
+                                0{idx + 1}
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-sm font-bold text-white">
+                                  {proj.title || proj.shortTitle}
+                                </p>
+                                <p className="mt-0.5 truncate font-mono text-[11px] text-slate-400">
+                                  {proj.category} · {proj.period} · {proj.technologies.slice(0, 3).join(', ')}
+                                </p>
+                              </div>
+                            </button>
+
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setExpandedProjectId(isOpen ? null : proj.id)}
+                                className="console-snappy inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 text-xs font-semibold text-slate-200 hover:border-teal-400/50 cursor-pointer"
+                              >
+                                <span>{isOpen ? 'Done' : 'Edit'}</span>
+                                {isOpen ? (
+                                  <ChevronUp className="h-3.5 w-3.5" />
+                                ) : (
+                                  <ChevronDown className="h-3.5 w-3.5" />
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDraft((p) => ({
+                                    ...p,
+                                    projects: p.projects.filter((x) => x.id !== proj.id),
+                                  }))
+                                }
+                                title="Delete project"
+                                className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 cursor-pointer"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Expanded Spacious Form */}
+                          {isOpen && (
+                            <div className="admin-panel-enter space-y-5 border-t border-white/10 bg-slate-950/40 p-6">
+                              <div className="grid gap-5 sm:grid-cols-2">
+                                <div>
+                                  <label className="admin-label">Full Project Title</label>
+                                  <input
+                                    type="text"
+                                    value={proj.title}
+                                    onChange={(e) =>
+                                      setDraft((p) => ({
+                                        ...p,
+                                        projects: p.projects.map((x) =>
+                                          x.id === proj.id ? { ...x, title: e.target.value } : x,
+                                        ),
+                                      }))
+                                    }
+                                    className="admin-input"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="admin-label">Short Label (3D Drawer Folder)</label>
+                                  <input
+                                    type="text"
+                                    value={proj.shortTitle}
+                                    onChange={(e) =>
+                                      setDraft((p) => ({
+                                        ...p,
+                                        projects: p.projects.map((x) =>
+                                          x.id === proj.id ? { ...x, shortTitle: e.target.value } : x,
+                                        ),
+                                      }))
+                                    }
+                                    className="admin-input"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="admin-label">Subtitle / Tagline</label>
+                                  <input
+                                    type="text"
+                                    value={proj.subtitle}
+                                    onChange={(e) =>
+                                      setDraft((p) => ({
+                                        ...p,
+                                        projects: p.projects.map((x) =>
+                                          x.id === proj.id ? { ...x, subtitle: e.target.value } : x,
+                                        ),
+                                      }))
+                                    }
+                                    className="admin-input"
+                                  />
+                                </div>
+                                <div className="grid grid-cols-2 gap-4">
+                                  <div>
+                                    <label className="admin-label">Category</label>
+                                    <input
+                                      type="text"
+                                      value={proj.category}
+                                      onChange={(e) =>
+                                        setDraft((p) => ({
+                                          ...p,
+                                          projects: p.projects.map((x) =>
+                                            x.id === proj.id ? { ...x, category: e.target.value } : x,
+                                          ),
+                                        }))
+                                      }
+                                      className="admin-input"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="admin-label">Period</label>
+                                    <input
+                                      type="text"
+                                      value={proj.period}
+                                      onChange={(e) =>
+                                        setDraft((p) => ({
+                                          ...p,
+                                          projects: p.projects.map((x) =>
+                                            x.id === proj.id ? { ...x, period: e.target.value } : x,
+                                          ),
+                                        }))
+                                      }
+                                      className="admin-input"
+                                    />
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div>
+                                <label className="admin-label">Short Summary (Shown on Cards)</label>
+                                <textarea
+                                  rows={2}
+                                  value={proj.summary}
+                                  onChange={(e) =>
+                                    setDraft((p) => ({
+                                      ...p,
+                                      projects: p.projects.map((x) =>
+                                        x.id === proj.id ? { ...x, summary: e.target.value } : x,
+                                      ),
+                                    }))
+                                  }
+                                  className="admin-textarea"
+                                />
+                              </div>
+
+                              <div>
+                                <label className="admin-label">Detailed Description</label>
+                                <textarea
+                                  rows={3}
+                                  value={proj.description}
+                                  onChange={(e) =>
+                                    setDraft((p) => ({
+                                      ...p,
+                                      projects: p.projects.map((x) =>
+                                        x.id === proj.id ? { ...x, description: e.target.value } : x,
+                                      ),
+                                    }))
+                                  }
+                                  className="admin-textarea"
+                                />
+                              </div>
+
+                              <div className="grid gap-5 sm:grid-cols-3">
+                                <div>
+                                  <label className="admin-label">Technologies (comma-separated)</label>
+                                  <input
+                                    type="text"
+                                    value={proj.technologies.join(', ')}
+                                    onChange={(e) =>
+                                      setDraft((p) => ({
+                                        ...p,
+                                        projects: p.projects.map((x) =>
+                                          x.id === proj.id
+                                            ? {
+                                                ...x,
+                                                technologies: e.target.value
+                                                  .split(',')
+                                                  .map((s) => s.trim())
+                                                  .filter(Boolean),
+                                              }
+                                            : x,
+                                        ),
+                                      }))
+                                    }
+                                    className="admin-input"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="admin-label">Live URL (optional)</label>
+                                  <input
+                                    type="url"
+                                    value={proj.liveUrl || ''}
+                                    onChange={(e) =>
+                                      setDraft((p) => ({
+                                        ...p,
+                                        projects: p.projects.map((x) =>
+                                          x.id === proj.id
+                                            ? { ...x, liveUrl: e.target.value || undefined }
+                                            : x,
+                                        ),
+                                      }))
+                                    }
+                                    placeholder="https://..."
+                                    className="admin-input"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="admin-label">GitHub URL (optional)</label>
+                                  <input
+                                    type="url"
+                                    value={proj.githubUrl || ''}
+                                    onChange={(e) =>
+                                      setDraft((p) => ({
+                                        ...p,
+                                        projects: p.projects.map((x) =>
+                                          x.id === proj.id
+                                            ? { ...x, githubUrl: e.target.value || undefined }
+                                            : x,
+                                        ),
+                                      }))
+                                    }
+                                    placeholder="https://github.com/..."
+                                    className="admin-input"
+                                  />
+                                </div>
+                              </div>
+
+                              <div>
+                                <label className="admin-label">Key Highlights (one per line)</label>
+                                <textarea
+                                  rows={3}
+                                  value={proj.highlights.join('\n')}
+                                  onChange={(e) =>
+                                    setDraft((p) => ({
+                                      ...p,
+                                      projects: p.projects.map((x) =>
+                                        x.id === proj.id
+                                          ? {
+                                              ...x,
+                                              highlights: e.target.value
+                                                .split('\n')
+                                                .map((s) => s.trim())
+                                                .filter(Boolean),
+                                            }
+                                          : x,
+                                      ),
+                                    }))
+                                  }
+                                  className="admin-textarea"
+                                />
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* ═══ TAB 5: EXPERIENCE & INTERNSHIPS (CLEAN ACCORDION CARDS!) ═══ */}
+              {tab === 'experience' && (
+                <div className="space-y-6">
+                  <div className="flex flex-wrap items-end justify-between gap-4">
+                    <div>
+                      <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-teal-400">
+                        02 · Work &amp; Journey
+                      </p>
+                      <h3 className="mt-1 font-[var(--font-display)] text-xl font-extrabold text-white">
+                        Work Experience &amp; Internships ({workItems.length})
+                      </h3>
+                      <p className="mt-1 text-xs text-slate-400">
+                        Click any role to expand &amp; edit. Syncs to your 3D Bookshelf &amp; Simple View timeline.
+                      </p>
+                    </div>
+                    <div className="flex gap-2.5">
                       <button
                         type="button"
-                        onClick={async () => {
-                          await savePortfolio({
-                            ...draft,
-                            profile: {
-                              ...draft.profile,
-                              activeCvId: '',
-                              cvUrl: './assets/Sandip-Bhandari-CV.pdf',
-                              cvFilename: 'Sandip-Bhandari-CV.pdf',
-                              cvSizeLabel: '141 KB · PDF',
-                            },
-                          });
-                          showToast('ok', 'Switched active CV back to default bundled PDF.');
-                        }}
-                        className="rounded-xl bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-white/15 cursor-pointer"
+                        onClick={() => addTimelineItem('Work')}
+                        className="console-snappy inline-flex h-10 items-center gap-1.5 rounded-xl bg-teal-400 px-4 text-xs font-extrabold text-slate-950 cursor-pointer"
                       >
-                        Use Default
+                        <Plus className="h-3.5 w-3.5" />
+                        <span>Add Work</span>
                       </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* 2. PROFILE, PHOTO, LOCATION & CONTACT */}
-            {tab === 'profile' && (
-              <div className="space-y-6">
-                <div>
-                  <h3 className="font-[var(--font-display)] text-lg font-bold text-white">
-                    Profile, Photo, Location &amp; Contact
-                  </h3>
-                  <p className="text-xs text-slate-400">
-                    Updates your Simple View Hero, 3D Hanging Wall Photo Frame, 3D Intro Desktop, and Contact &amp; CV Station simultaneously.
-                  </p>
-                </div>
-
-                {/* Photo Upload & Preview */}
-                <div className="flex flex-col items-start gap-4 rounded-2xl border border-white/10 bg-slate-950/60 p-4 sm:flex-row sm:items-center">
-                  <img
-                    src={draft.profile.photoUrl}
-                    alt={draft.profile.name}
-                    className="h-28 w-24 rounded-2xl border border-white/15 object-cover object-top"
-                  />
-                  <div className="flex-1 space-y-2.5">
-                    <p className="text-xs font-semibold text-white">Profile Portrait Photo</p>
-                    <p className="text-[11px] text-slate-400">
-                      Upload a new photo (auto-compressed for Spark Free Tier) or paste an HTTPS image URL.
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-teal-400/20 px-3 py-2 text-xs font-semibold text-teal-200 ring-1 ring-teal-400/40 hover:bg-teal-400/30">
-                        <Upload className="h-3.5 w-3.5" />
-                        <span>Upload New Photo</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={handlePhotoUpload}
-                        />
-                      </label>
-                      <input
-                        type="text"
-                        value={draft.profile.photoUrl.startsWith('data:') ? '(Uploaded compressed photo)' : draft.profile.photoUrl}
-                        onChange={(e) =>
-                          setDraft((p) => ({ ...p, profile: { ...p.profile, photoUrl: e.target.value } }))
-                        }
-                        placeholder="Or paste photo URL..."
-                        className="h-9 min-w-[220px] flex-1 rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white outline-none focus:border-teal-400"
-                      />
+                      <button
+                        type="button"
+                        onClick={() => addTimelineItem('Internship')}
+                        className="console-snappy inline-flex h-10 items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-4 text-xs font-semibold text-white hover:border-teal-400/50 cursor-pointer"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        <span>Add Internship</span>
+                      </button>
                     </div>
                   </div>
-                </div>
 
-                {/* Identity & Location */}
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1 block text-[11px] text-slate-400">Full Name</label>
-                    <input
-                      type="text"
-                      value={draft.profile.name}
-                      onChange={(e) =>
-                        setDraft((p) => ({ ...p, profile: { ...p.profile, name: e.target.value } }))
-                      }
-                      className="h-10 w-full rounded-xl border border-white/10 bg-slate-950/70 px-3 text-xs text-white outline-none focus:border-teal-400"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] text-slate-400">Professional Title</label>
-                    <input
-                      type="text"
-                      value={draft.profile.title}
-                      onChange={(e) =>
-                        setDraft((p) => ({ ...p, profile: { ...p.profile, title: e.target.value } }))
-                      }
-                      className="h-10 w-full rounded-xl border border-white/10 bg-slate-950/70 px-3 text-xs text-white outline-none focus:border-teal-400"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] text-slate-400">Location (City, Country)</label>
-                    <input
-                      type="text"
-                      value={draft.profile.location}
-                      onChange={(e) =>
-                        setDraft((p) => ({ ...p, profile: { ...p.profile, location: e.target.value } }))
-                      }
-                      placeholder="e.g., Kathmandu, Nepal"
-                      className="h-10 w-full rounded-xl border border-white/10 bg-slate-950/70 px-3 text-xs text-white outline-none focus:border-teal-400"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] text-slate-400">Country Badge (Simple View Photo Card)</label>
-                    <input
-                      type="text"
-                      value={draft.profile.countryTag}
-                      onChange={(e) =>
-                        setDraft((p) => ({ ...p, profile: { ...p.profile, countryTag: e.target.value } }))
-                      }
-                      placeholder="e.g., NEPAL"
-                      className="h-10 w-full rounded-xl border border-white/10 bg-slate-950/70 px-3 text-xs text-white outline-none focus:border-teal-400"
-                    />
-                  </div>
-                </div>
+                  <div className="space-y-3.5">
+                    {workItems.map((item) => {
+                      const isOpen = expandedExpId === item.id;
+                      return (
+                        <div key={item.id} className="admin-card overflow-hidden">
+                          <div className="flex items-center justify-between gap-4 px-5 py-4">
+                            <button
+                              type="button"
+                              onClick={() => setExpandedExpId(isOpen ? null : item.id)}
+                              className="flex min-w-0 flex-1 items-center gap-3.5 text-left cursor-pointer"
+                            >
+                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-500/15 text-teal-300 ring-1 ring-teal-400/30">
+                                <Briefcase className="h-4 w-4" />
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <p className="truncate text-sm font-bold text-white">{item.title}</p>
+                                  <span className="rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-300">
+                                    {item.kind}
+                                  </span>
+                                  {item.current && (
+                                    <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-300">
+                                      Current
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="mt-0.5 truncate font-mono text-[11px] text-slate-400">
+                                  {item.organization} · {item.period}
+                                </p>
+                              </div>
+                            </button>
 
-                <div>
-                  <label className="mb-1 block text-[11px] text-slate-400">Short Intro Bio</label>
-                  <textarea
-                    rows={3}
-                    value={draft.profile.shortIntro}
-                    onChange={(e) =>
-                      setDraft((p) => ({ ...p, profile: { ...p.profile, shortIntro: e.target.value } }))
-                    }
-                    className="w-full rounded-xl border border-white/10 bg-slate-950/70 p-3 text-xs text-white outline-none focus:border-teal-400"
-                  />
-                </div>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setExpandedExpId(isOpen ? null : item.id)}
+                                className="console-snappy inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 text-xs font-semibold text-slate-200 hover:border-teal-400/50 cursor-pointer"
+                              >
+                                <span>{isOpen ? 'Done' : 'Edit'}</span>
+                                {isOpen ? (
+                                  <ChevronUp className="h-3.5 w-3.5" />
+                                ) : (
+                                  <ChevronDown className="h-3.5 w-3.5" />
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => removeTimelineItem(item.id)}
+                                className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 cursor-pointer"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
 
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1 block text-[11px] text-slate-400">Availability Banner Text</label>
-                    <input
-                      type="text"
-                      value={draft.profile.availabilityText}
-                      onChange={(e) =>
-                        setDraft((p) => ({
-                          ...p,
-                          profile: { ...p.profile, availabilityText: e.target.value },
-                        }))
-                      }
-                      className="h-10 w-full rounded-xl border border-white/10 bg-slate-950/70 px-3 text-xs text-white outline-none focus:border-teal-400"
-                    />
-                  </div>
-                  <div className="flex items-end pb-2">
-                    <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={draft.profile.available}
-                        onChange={(e) =>
-                          setDraft((p) => ({
-                            ...p,
-                            profile: { ...p.profile, available: e.target.checked },
-                          }))
-                        }
-                        className="h-4 w-4 rounded accent-teal-400"
-                      />
-                      <span>Show "Open to Opportunities" indicator</span>
-                    </label>
-                  </div>
-                </div>
-
-                {/* Contact Info */}
-                <div className="border-t border-white/10 pt-5 space-y-3">
-                  <h4 className="font-mono text-xs font-bold uppercase tracking-wider text-amber-300">
-                    Contact Information
-                  </h4>
-                  <div className="grid gap-4 sm:grid-cols-3">
-                    <div>
-                      <label className="mb-1 block text-[11px] text-slate-400">Email</label>
-                      <input
-                        type="email"
-                        value={draft.profile.email}
-                        onChange={(e) =>
-                          setDraft((p) => ({ ...p, profile: { ...p.profile, email: e.target.value } }))
-                        }
-                        className="h-10 w-full rounded-xl border border-white/10 bg-slate-950/70 px-3 text-xs text-white outline-none focus:border-amber-400"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-[11px] text-slate-400">Phone</label>
-                      <input
-                        type="text"
-                        value={draft.profile.phone}
-                        onChange={(e) =>
-                          setDraft((p) => ({ ...p, profile: { ...p.profile, phone: e.target.value } }))
-                        }
-                        className="h-10 w-full rounded-xl border border-white/10 bg-slate-950/70 px-3 text-xs text-white outline-none focus:border-amber-400"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-[11px] text-slate-400">Website URL</label>
-                      <input
-                        type="url"
-                        value={draft.profile.website}
-                        onChange={(e) =>
-                          setDraft((p) => ({ ...p, profile: { ...p.profile, website: e.target.value } }))
-                        }
-                        className="h-10 w-full rounded-xl border border-white/10 bg-slate-950/70 px-3 text-xs text-white outline-none focus:border-amber-400"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* About Me Book Copy */}
-                <div className="border-t border-white/10 pt-5 space-y-3">
-                  <h4 className="font-mono text-xs font-bold uppercase tracking-wider text-sky-300">
-                    About Me Story (3D Bio Book &amp; Simple View)
-                  </h4>
-                  <input
-                    type="text"
-                    value={draft.about.headline}
-                    onChange={(e) =>
-                      setDraft((p) => ({ ...p, about: { ...p.about, headline: e.target.value } }))
-                    }
-                    className="h-10 w-full rounded-xl border border-white/10 bg-slate-950/70 px-3 text-xs text-white outline-none focus:border-sky-400"
-                    placeholder="Headline"
-                  />
-                  <textarea
-                    rows={3}
-                    value={draft.about.intro}
-                    onChange={(e) =>
-                      setDraft((p) => ({ ...p, about: { ...p.about, intro: e.target.value } }))
-                    }
-                    className="w-full rounded-xl border border-white/10 bg-slate-950/70 p-3 text-xs text-white outline-none focus:border-sky-400"
-                    placeholder="About intro paragraph"
-                  />
-                  <textarea
-                    rows={2}
-                    value={draft.about.philosophy}
-                    onChange={(e) =>
-                      setDraft((p) => ({ ...p, about: { ...p.about, philosophy: e.target.value } }))
-                    }
-                    className="w-full rounded-xl border border-white/10 bg-slate-950/70 p-3 text-xs text-white outline-none focus:border-sky-400"
-                    placeholder="Engineering philosophy"
-                  />
-                </div>
-              </div>
-            )}
-
-            {/* 3. GOOGLE PLAY CONSOLE MANAGER (SampadyaX Profile + Multiple Apps with Phases & Full Store Assets!) */}
-            {tab === 'play-console' && <AdminPlayConsoleTab onToast={showToast} />}
-
-            {/* 4. PROJECTS CRUD */}
-            {tab === 'projects' && (
-              <div className="space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h3 className="font-[var(--font-display)] text-lg font-bold text-white">
-                      Projects ({draft.projects.length})
-                    </h3>
-                    <p className="text-xs text-slate-400">
-                      Add, edit, or delete projects. New projects appear automatically inside the 3D Projects Drawer &amp; Simple View grid.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={addProject}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-teal-400 px-3.5 py-2 text-xs font-bold text-slate-950 hover:opacity-95 cursor-pointer"
-                  >
-                    <Plus className="h-4 w-4" />
-                    <span>Add Project</span>
-                  </button>
-                </div>
-
-                <div className="space-y-4">
-                  {draft.projects.map((proj, idx) => (
-                    <div
-                      key={proj.id}
-                      className="rounded-2xl border border-white/10 bg-slate-950/60 p-4 space-y-3"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-xs font-bold" style={{ color: proj.accentDark }}>
-                          PROJECT 0{idx + 1} · {proj.shortTitle}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setDraft((p) => ({
-                              ...p,
-                              projects: p.projects.filter((x) => x.id !== proj.id),
-                            }))
-                          }
-                          className="rounded-lg bg-rose-500/10 p-1.5 text-rose-300 hover:bg-rose-500/20 cursor-pointer"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <input
-                          type="text"
-                          value={proj.title}
-                          onChange={(e) =>
-                            setDraft((p) => ({
-                              ...p,
-                              projects: p.projects.map((x) =>
-                                x.id === proj.id ? { ...x, title: e.target.value } : x,
-                              ),
-                            }))
-                          }
-                          placeholder="Full Project Title"
-                          className="h-9 rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white"
-                        />
-                        <input
-                          type="text"
-                          value={proj.shortTitle}
-                          onChange={(e) =>
-                            setDraft((p) => ({
-                              ...p,
-                              projects: p.projects.map((x) =>
-                                x.id === proj.id ? { ...x, shortTitle: e.target.value } : x,
-                              ),
-                            }))
-                          }
-                          placeholder="Short Tab Label (e.g. Suraksha)"
-                          className="h-9 rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white"
-                        />
-                        <input
-                          type="text"
-                          value={proj.subtitle}
-                          onChange={(e) =>
-                            setDraft((p) => ({
-                              ...p,
-                              projects: p.projects.map((x) =>
-                                x.id === proj.id ? { ...x, subtitle: e.target.value } : x,
-                              ),
-                            }))
-                          }
-                          placeholder="Subtitle"
-                          className="h-9 rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white"
-                        />
-                        <div className="grid grid-cols-2 gap-2">
-                          <input
-                            type="text"
-                            value={proj.category}
-                            onChange={(e) =>
-                              setDraft((p) => ({
-                                ...p,
-                                projects: p.projects.map((x) =>
-                                  x.id === proj.id ? { ...x, category: e.target.value } : x,
-                                ),
-                              }))
-                            }
-                            placeholder="Category"
-                            className="h-9 rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white"
-                          />
-                          <input
-                            type="text"
-                            value={proj.period}
-                            onChange={(e) =>
-                              setDraft((p) => ({
-                                ...p,
-                                projects: p.projects.map((x) =>
-                                  x.id === proj.id ? { ...x, period: e.target.value } : x,
-                                ),
-                              }))
-                            }
-                            placeholder="Period"
-                            className="h-9 rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white"
-                          />
-                        </div>
-                      </div>
-
-                      <textarea
-                        rows={2}
-                        value={proj.summary}
-                        onChange={(e) =>
-                          setDraft((p) => ({
-                            ...p,
-                            projects: p.projects.map((x) =>
-                              x.id === proj.id ? { ...x, summary: e.target.value } : x,
-                            ),
-                          }))
-                        }
-                        placeholder="Short Summary"
-                        className="w-full rounded-xl border border-white/10 bg-slate-900 p-2.5 text-xs text-white"
-                      />
-
-                      <textarea
-                        rows={2}
-                        value={proj.description}
-                        onChange={(e) =>
-                          setDraft((p) => ({
-                            ...p,
-                            projects: p.projects.map((x) =>
-                              x.id === proj.id ? { ...x, description: e.target.value } : x,
-                            ),
-                          }))
-                        }
-                        placeholder="Detailed Description"
-                        className="w-full rounded-xl border border-white/10 bg-slate-900 p-2.5 text-xs text-white"
-                      />
-
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <div>
-                          <label className="mb-1 block text-[10px] text-slate-400">
-                            Technologies (comma-separated)
-                          </label>
-                          <input
-                            type="text"
-                            value={proj.technologies.join(', ')}
-                            onChange={(e) =>
-                              setDraft((p) => ({
-                                ...p,
-                                projects: p.projects.map((x) =>
-                                  x.id === proj.id
-                                    ? {
-                                        ...x,
-                                        technologies: e.target.value
-                                          .split(',')
-                                          .map((s) => s.trim())
-                                          .filter(Boolean),
+                          {isOpen && (
+                            <div className="admin-panel-enter space-y-5 border-t border-white/10 bg-slate-950/40 p-6">
+                              <div className="grid gap-5 sm:grid-cols-2">
+                                <div>
+                                  <label className="admin-label">Role Type</label>
+                                  <AdminGlassSelect
+                                    value={item.kind}
+                                    options={roleTypeOptions}
+                                    accent="teal"
+                                    searchable={false}
+                                    ariaLabel="Role Type"
+                                    onChange={(val) =>
+                                      updateTimelineItem(item.id, {
+                                        kind: val as 'Work' | 'Internship',
+                                      })
+                                    }
+                                  />
+                                </div>
+                                <div className="flex items-end">
+                                  <label className="flex h-[2.7rem] w-full items-center gap-2.5 rounded-xl border border-white/10 bg-slate-900/60 px-4 text-xs font-medium text-emerald-300 cursor-pointer">
+                                    <input
+                                      type="checkbox"
+                                      checked={Boolean(item.current)}
+                                      onChange={(e) =>
+                                        updateTimelineItem(item.id, { current: e.target.checked })
                                       }
-                                    : x,
-                                ),
-                              }))
-                            }
-                            className="h-9 w-full rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white"
-                          />
-                        </div>
-                        <div className="grid grid-cols-2 gap-2">
-                          <div>
-                            <label className="mb-1 block text-[10px] text-slate-400">Live URL</label>
-                            <input
-                              type="url"
-                              value={proj.liveUrl || ''}
-                              onChange={(e) =>
-                                setDraft((p) => ({
-                                  ...p,
-                                  projects: p.projects.map((x) =>
-                                    x.id === proj.id ? { ...x, liveUrl: e.target.value || undefined } : x,
-                                  ),
-                                }))
-                              }
-                              placeholder="https://..."
-                              className="h-9 w-full rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white"
-                            />
-                          </div>
-                          <div>
-                            <label className="mb-1 block text-[10px] text-slate-400">GitHub URL</label>
-                            <input
-                              type="url"
-                              value={proj.githubUrl || ''}
-                              onChange={(e) =>
-                                setDraft((p) => ({
-                                  ...p,
-                                  projects: p.projects.map((x) =>
-                                    x.id === proj.id ? { ...x, githubUrl: e.target.value || undefined } : x,
-                                  ),
-                                }))
-                              }
-                              placeholder="https://github.com/..."
-                              className="h-9 w-full rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white"
-                            />
-                          </div>
-                        </div>
-                      </div>
+                                      className="h-4 w-4 accent-emerald-400"
+                                    />
+                                    <span>Mark as Current Role</span>
+                                  </label>
+                                </div>
+                                <div>
+                                  <label className="admin-label">Job Title</label>
+                                  <input
+                                    type="text"
+                                    value={item.title}
+                                    onChange={(e) =>
+                                      updateTimelineItem(item.id, { title: e.target.value })
+                                    }
+                                    className="admin-input"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="admin-label">Company / Organization</label>
+                                  <input
+                                    type="text"
+                                    value={item.organization}
+                                    onChange={(e) =>
+                                      updateTimelineItem(item.id, { organization: e.target.value })
+                                    }
+                                    className="admin-input"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="admin-label">Location</label>
+                                  <input
+                                    type="text"
+                                    value={item.location || ''}
+                                    onChange={(e) =>
+                                      updateTimelineItem(item.id, { location: e.target.value })
+                                    }
+                                    placeholder="Kathmandu, Nepal"
+                                    className="admin-input"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="admin-label">Time Period</label>
+                                  <input
+                                    type="text"
+                                    value={item.period}
+                                    onChange={(e) =>
+                                      updateTimelineItem(item.id, { period: e.target.value })
+                                    }
+                                    placeholder="JUL 2024 — PRESENT"
+                                    className="admin-input"
+                                  />
+                                </div>
+                              </div>
 
-                      <div>
-                        <label className="mb-1 block text-[10px] text-slate-400">
-                          Key Highlights (one per line)
-                        </label>
-                        <textarea
-                          rows={2}
-                          value={proj.highlights.join('\n')}
-                          onChange={(e) =>
-                            setDraft((p) => ({
-                              ...p,
-                              projects: p.projects.map((x) =>
-                                x.id === proj.id
-                                  ? {
-                                      ...x,
+                              <div>
+                                <label className="admin-label">Key Highlights (one bullet per line)</label>
+                                <textarea
+                                  rows={3}
+                                  value={(item.highlights || []).join('\n')}
+                                  onChange={(e) =>
+                                    updateTimelineItem(item.id, {
                                       highlights: e.target.value
                                         .split('\n')
                                         .map((s) => s.trim())
                                         .filter(Boolean),
-                                    }
-                                  : x,
-                              ),
-                            }))
-                          }
-                          className="w-full rounded-xl border border-white/10 bg-slate-900 p-2.5 text-xs text-white"
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* 5. EXPERIENCE & INTERNSHIPS CRUD */}
-            {tab === 'experience' && (
-              <div className="space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h3 className="font-[var(--font-display)] text-lg font-bold text-white">
-                      Work Experience &amp; Internships ({workItems.length})
-                    </h3>
-                    <p className="text-xs text-slate-400">
-                      Each role automatically becomes an interactive opening 3D book on the top shelf &amp; a node in Simple View.
-                    </p>
-                  </div>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => addTimelineItem('Work')}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-teal-400 px-3 py-2 text-xs font-bold text-slate-950 cursor-pointer"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      <span>Add Work</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => addTimelineItem('Internship')}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-white cursor-pointer"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      <span>Add Internship</span>
-                    </button>
-                  </div>
-                </div>
-
-                <div className="space-y-4">
-                  {workItems.map((item) => (
-                    <div
-                      key={item.id}
-                      className="rounded-2xl border border-white/10 bg-slate-950/60 p-4 space-y-3"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <select
-                            value={item.kind}
-                            onChange={(e) =>
-                              updateTimelineItem(item.id, {
-                                kind: e.target.value as 'Work' | 'Internship',
-                              })
-                            }
-                            className="h-7 rounded-lg border border-white/10 bg-slate-900 px-2 font-mono text-[11px] text-teal-300"
-                          >
-                            <option value="Work">Work</option>
-                            <option value="Internship">Internship</option>
-                          </select>
-                          <label className="inline-flex items-center gap-1.5 text-xs text-emerald-300 cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={Boolean(item.current)}
-                              onChange={(e) =>
-                                updateTimelineItem(item.id, { current: e.target.checked })
-                              }
-                              className="h-3.5 w-3.5 accent-emerald-400"
-                            />
-                            <span>Current Role</span>
-                          </label>
+                                    })
+                                  }
+                                  className="admin-textarea"
+                                />
+                              </div>
+                            </div>
+                          )}
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => removeTimelineItem(item.id)}
-                          className="rounded-lg bg-rose-500/10 p-1.5 text-rose-300 hover:bg-rose-500/20 cursor-pointer"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <input
-                          type="text"
-                          value={item.title}
-                          onChange={(e) => updateTimelineItem(item.id, { title: e.target.value })}
-                          placeholder="Job Title"
-                          className="h-9 rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white"
-                        />
-                        <input
-                          type="text"
-                          value={item.organization}
-                          onChange={(e) =>
-                            updateTimelineItem(item.id, { organization: e.target.value })
-                          }
-                          placeholder="Company / Organization"
-                          className="h-9 rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white"
-                        />
-                        <input
-                          type="text"
-                          value={item.location || ''}
-                          onChange={(e) =>
-                            updateTimelineItem(item.id, { location: e.target.value })
-                          }
-                          placeholder="Location (e.g., Kathmandu)"
-                          className="h-9 rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white"
-                        />
-                        <input
-                          type="text"
-                          value={item.period}
-                          onChange={(e) => updateTimelineItem(item.id, { period: e.target.value })}
-                          placeholder="Period (e.g., JUL 2024 — PRESENT)"
-                          className="h-9 rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white"
-                        />
-                      </div>
-
-                      <textarea
-                        rows={3}
-                        value={(item.highlights || []).join('\n')}
-                        onChange={(e) =>
-                          updateTimelineItem(item.id, {
-                            highlights: e.target.value
-                              .split('\n')
-                              .map((s) => s.trim())
-                              .filter(Boolean),
-                          })
-                        }
-                        placeholder="Highlights (one bullet per line)"
-                        className="w-full rounded-xl border border-white/10 bg-slate-900 p-2.5 text-xs text-white"
-                      />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* 6. ACADEMIC MILESTONES / EDUCATION CRUD */}
-            {tab === 'education' && (
-              <div className="space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h3 className="font-[var(--font-display)] text-lg font-bold text-white">
-                      Academic Milestones ({eduItems.length})
-                    </h3>
-                    <p className="text-xs text-slate-400">
-                      Add Masters, PhD, or update existing degrees — syncs cleanly to both the 3D Education shelf &amp; Simple View timeline.
-                    </p>
+                      );
+                    })}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => addTimelineItem('Education')}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-sky-400 px-3.5 py-2 text-xs font-bold text-slate-950 cursor-pointer"
-                  >
-                    <Plus className="h-4 w-4" />
-                    <span>Add Degree / Milestone</span>
-                  </button>
                 </div>
+              )}
 
-                <div className="space-y-4">
-                  {eduItems.map((edu) => (
-                    <div
-                      key={edu.id}
-                      className="rounded-2xl border border-white/10 bg-slate-950/60 p-4 space-y-3"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-xs font-bold text-sky-300">
-                          {edu.period}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => removeTimelineItem(edu.id)}
-                          className="rounded-lg bg-rose-500/10 p-1.5 text-rose-300 hover:bg-rose-500/20 cursor-pointer"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <input
-                          type="text"
-                          value={edu.title}
-                          onChange={(e) => updateTimelineItem(edu.id, { title: e.target.value })}
-                          placeholder="Degree Title (e.g., MSc Computer Science)"
-                          className="h-9 rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white"
-                        />
-                        <input
-                          type="text"
-                          value={edu.organization}
-                          onChange={(e) =>
-                            updateTimelineItem(edu.id, { organization: e.target.value })
-                          }
-                          placeholder="Institution / College"
-                          className="h-9 rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white"
-                        />
-                        <input
-                          type="text"
-                          value={edu.subtitle || ''}
-                          onChange={(e) =>
-                            updateTimelineItem(edu.id, { subtitle: e.target.value || undefined })
-                          }
-                          placeholder="University / Board (e.g., Tribhuvan University)"
-                          className="h-9 rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white"
-                        />
-                        <input
-                          type="text"
-                          value={edu.period}
-                          onChange={(e) => updateTimelineItem(edu.id, { period: e.target.value })}
-                          placeholder="Years (e.g., 2026 — 2028)"
-                          className="h-9 rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white"
-                        />
-                      </div>
-                      <textarea
-                        rows={2}
-                        value={(edu.highlights || []).join('\n')}
-                        onChange={(e) =>
-                          updateTimelineItem(edu.id, {
-                            highlights: e.target.value
-                              .split('\n')
-                              .map((s) => s.trim())
-                              .filter(Boolean),
-                          })
-                        }
-                        placeholder="Coursework / Thesis / Highlights (optional)"
-                        className="w-full rounded-xl border border-white/10 bg-slate-900 p-2.5 text-xs text-white"
-                      />
+              {/* ═══ TAB 6: EDUCATION (CLEAN ACCORDION CARDS!) ═══ */}
+              {tab === 'education' && (
+                <div className="space-y-6">
+                  <div className="flex flex-wrap items-end justify-between gap-4">
+                    <div>
+                      <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-sky-400">
+                        02 · Work &amp; Journey
+                      </p>
+                      <h3 className="mt-1 font-[var(--font-display)] text-xl font-extrabold text-white">
+                        Academic Milestones ({eduItems.length})
+                      </h3>
+                      <p className="mt-1 text-xs text-slate-400">
+                        Click any degree to expand &amp; edit. Add Masters, PhD, or update coursework anytime.
+                      </p>
                     </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* 7. RECOGNITIONS, CERTIFICATIONS & HONOURS CRUD */}
-            {tab === 'honours' && (
-              <div className="space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h3 className="font-[var(--font-display)] text-lg font-bold text-white">
-                      Recognitions, Certifications &amp; Honours ({honourItems.length})
-                    </h3>
-                    <p className="text-xs text-slate-400">
-                      Add new certifications, awards, or honours — reflected on the 3D Honours shelf &amp; Simple View.
-                    </p>
-                  </div>
-                  <div className="flex gap-2">
                     <button
                       type="button"
-                      onClick={() => addTimelineItem('Certification')}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-teal-400 px-3 py-2 text-xs font-bold text-slate-950 cursor-pointer"
+                      onClick={() => addTimelineItem('Education')}
+                      className="console-snappy inline-flex h-10 items-center gap-1.5 rounded-xl bg-sky-400 px-4 text-xs font-extrabold text-slate-950 cursor-pointer"
                     >
-                      <Plus className="h-3.5 w-3.5" />
-                      <span>Add Certification</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => addTimelineItem('Achievement')}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3 py-2 text-xs font-bold text-slate-950 cursor-pointer"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      <span>Add Honour / Award</span>
+                      <Plus className="h-4 w-4" />
+                      <span>Add Degree</span>
                     </button>
                   </div>
-                </div>
 
-                <div className="space-y-3">
-                  {honourItems.map((h) => (
-                    <div
-                      key={h.id}
-                      className="grid items-center gap-3 rounded-2xl border border-white/10 bg-slate-950/60 p-3.5 sm:grid-cols-12"
-                    >
-                      <select
-                        value={h.kind}
-                        onChange={(e) =>
-                          updateTimelineItem(h.id, {
-                            kind: e.target.value as 'Certification' | 'Achievement',
-                          })
-                        }
-                        className="h-9 rounded-xl border border-white/10 bg-slate-900 px-2 font-mono text-[11px] text-amber-300 sm:col-span-2"
-                      >
-                        <option value="Certification">Certification</option>
-                        <option value="Achievement">Honour</option>
-                      </select>
-                      <input
-                        type="text"
-                        value={h.title}
-                        onChange={(e) => updateTimelineItem(h.id, { title: e.target.value })}
-                        placeholder="Title"
-                        className="h-9 rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white sm:col-span-4"
-                      />
-                      <input
-                        type="text"
-                        value={h.organization}
-                        onChange={(e) => updateTimelineItem(h.id, { organization: e.target.value })}
-                        placeholder="Issuer / Organization"
-                        className="h-9 rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white sm:col-span-3"
-                      />
-                      <input
-                        type="text"
-                        value={h.period}
-                        onChange={(e) => updateTimelineItem(h.id, { period: e.target.value })}
-                        placeholder="Date"
-                        className="h-9 rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-white sm:col-span-2"
-                      />
+                  <div className="space-y-3.5">
+                    {eduItems.map((edu) => {
+                      const isOpen = expandedEduId === edu.id;
+                      return (
+                        <div key={edu.id} className="admin-card overflow-hidden">
+                          <div className="flex items-center justify-between gap-4 px-5 py-4">
+                            <button
+                              type="button"
+                              onClick={() => setExpandedEduId(isOpen ? null : edu.id)}
+                              className="flex min-w-0 flex-1 items-center gap-3.5 text-left cursor-pointer"
+                            >
+                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-300 ring-1 ring-sky-400/30">
+                                <GraduationCap className="h-4 w-4" />
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-sm font-bold text-white">{edu.title}</p>
+                                <p className="mt-0.5 truncate font-mono text-[11px] text-slate-400">
+                                  {edu.organization} · {edu.period}
+                                </p>
+                              </div>
+                            </button>
+
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setExpandedEduId(isOpen ? null : edu.id)}
+                                className="console-snappy inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 text-xs font-semibold text-slate-200 hover:border-sky-400/50 cursor-pointer"
+                              >
+                                <span>{isOpen ? 'Done' : 'Edit'}</span>
+                                {isOpen ? (
+                                  <ChevronUp className="h-3.5 w-3.5" />
+                                ) : (
+                                  <ChevronDown className="h-3.5 w-3.5" />
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => removeTimelineItem(edu.id)}
+                                className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 cursor-pointer"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+
+                          {isOpen && (
+                            <div className="admin-panel-enter space-y-5 border-t border-white/10 bg-slate-950/40 p-6">
+                              <div className="grid gap-5 sm:grid-cols-2">
+                                <div>
+                                  <label className="admin-label">Degree / Program Title</label>
+                                  <input
+                                    type="text"
+                                    value={edu.title}
+                                    onChange={(e) =>
+                                      updateTimelineItem(edu.id, { title: e.target.value })
+                                    }
+                                    className="admin-input"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="admin-label">College / Institution</label>
+                                  <input
+                                    type="text"
+                                    value={edu.organization}
+                                    onChange={(e) =>
+                                      updateTimelineItem(edu.id, { organization: e.target.value })
+                                    }
+                                    className="admin-input"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="admin-label">University / Board</label>
+                                  <input
+                                    type="text"
+                                    value={edu.subtitle || ''}
+                                    onChange={(e) =>
+                                      updateTimelineItem(edu.id, {
+                                        subtitle: e.target.value || undefined,
+                                      })
+                                    }
+                                    placeholder="Tribhuvan University"
+                                    className="admin-input"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="admin-label">Years / Period</label>
+                                  <input
+                                    type="text"
+                                    value={edu.period}
+                                    onChange={(e) =>
+                                      updateTimelineItem(edu.id, { period: e.target.value })
+                                    }
+                                    placeholder="2020 — 2024"
+                                    className="admin-input"
+                                  />
+                                </div>
+                              </div>
+                              <div>
+                                <label className="admin-label">Coursework / Thesis / Highlights (optional)</label>
+                                <textarea
+                                  rows={2}
+                                  value={(edu.highlights || []).join('\n')}
+                                  onChange={(e) =>
+                                    updateTimelineItem(edu.id, {
+                                      highlights: e.target.value
+                                        .split('\n')
+                                        .map((s) => s.trim())
+                                        .filter(Boolean),
+                                    })
+                                  }
+                                  className="admin-textarea"
+                                />
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* ═══ TAB 7: HONOURS & CERTIFICATIONS (CLEAN ACCORDION CARDS!) ═══ */}
+              {tab === 'honours' && (
+                <div className="space-y-6">
+                  <div className="flex flex-wrap items-end justify-between gap-4">
+                    <div>
+                      <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-amber-400">
+                        02 · Work &amp; Journey
+                      </p>
+                      <h3 className="mt-1 font-[var(--font-display)] text-xl font-extrabold text-white">
+                        Certifications &amp; Honours ({honourItems.length})
+                      </h3>
+                      <p className="mt-1 text-xs text-slate-400">
+                        Click any entry to edit cleanly — syncs to your 3D Honours shelf &amp; Simple View.
+                      </p>
+                    </div>
+                    <div className="flex gap-2.5">
                       <button
                         type="button"
-                        onClick={() => removeTimelineItem(h.id)}
-                        className="flex h-9 items-center justify-center rounded-xl bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 cursor-pointer sm:col-span-1"
+                        onClick={() => addTimelineItem('Certification')}
+                        className="console-snappy inline-flex h-10 items-center gap-1.5 rounded-xl bg-teal-400 px-4 text-xs font-extrabold text-slate-950 cursor-pointer"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Plus className="h-3.5 w-3.5" />
+                        <span>Add Certification</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => addTimelineItem('Achievement')}
+                        className="console-snappy inline-flex h-10 items-center gap-1.5 rounded-xl bg-amber-400 px-4 text-xs font-extrabold text-slate-950 cursor-pointer"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        <span>Add Honour</span>
                       </button>
                     </div>
-                  ))}
-                </div>
-              </div>
-            )}
+                  </div>
 
-            {/* TECHNICAL SKILLS & SUBTITLES MANAGER (WITH ICON + TITLE OPTIONS) */}
-            {tab === 'skills' && (
-              <AdminSkillsTab
-                skillGroups={draft.skillGroups}
-                onChange={(nextGroups) =>
-                  setDraft((prev) => ({ ...prev, skillGroups: nextGroups }))
-                }
-                onToast={showToast}
-              />
-            )}
+                  <div className="space-y-3.5">
+                    {honourItems.map((h) => {
+                      const isOpen = expandedHonourId === h.id;
+                      return (
+                        <div key={h.id} className="admin-card overflow-hidden">
+                          <div className="flex items-center justify-between gap-4 px-5 py-4">
+                            <button
+                              type="button"
+                              onClick={() => setExpandedHonourId(isOpen ? null : h.id)}
+                              className="flex min-w-0 flex-1 items-center gap-3.5 text-left cursor-pointer"
+                            >
+                              <span
+                                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                                  h.kind === 'Certification'
+                                    ? 'bg-teal-500/15 text-teal-300 ring-1 ring-teal-400/30'
+                                    : 'bg-amber-500/15 text-amber-300 ring-1 ring-amber-400/30'
+                                }`}
+                              >
+                                <Award className="h-4 w-4" />
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <p className="truncate text-sm font-bold text-white">{h.title}</p>
+                                  <span className="rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-300">
+                                    {h.kind === 'Certification' ? 'Certification' : 'Honour'}
+                                  </span>
+                                </div>
+                                <p className="mt-0.5 truncate font-mono text-[11px] text-slate-400">
+                                  {h.organization} · {h.period}
+                                </p>
+                              </div>
+                            </button>
+
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setExpandedHonourId(isOpen ? null : h.id)}
+                                className="console-snappy inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 text-xs font-semibold text-slate-200 hover:border-amber-400/50 cursor-pointer"
+                              >
+                                <span>{isOpen ? 'Done' : 'Edit'}</span>
+                                {isOpen ? (
+                                  <ChevronUp className="h-3.5 w-3.5" />
+                                ) : (
+                                  <ChevronDown className="h-3.5 w-3.5" />
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => removeTimelineItem(h.id)}
+                                className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 cursor-pointer"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+
+                          {isOpen && (
+                            <div className="admin-panel-enter grid gap-5 border-t border-white/10 bg-slate-950/40 p-6 sm:grid-cols-2">
+                              <div>
+                                <label className="admin-label">Entry Type</label>
+                                <AdminGlassSelect
+                                  value={h.kind}
+                                  options={honourTypeOptions}
+                                  accent="amber"
+                                  searchable={false}
+                                  ariaLabel="Entry Type"
+                                  onChange={(val) =>
+                                    updateTimelineItem(h.id, {
+                                      kind: val as 'Certification' | 'Achievement',
+                                    })
+                                  }
+                                />
+                              </div>
+                              <div>
+                                <label className="admin-label">Date / Year</label>
+                                <input
+                                  type="text"
+                                  value={h.period}
+                                  onChange={(e) =>
+                                    updateTimelineItem(h.id, { period: e.target.value })
+                                  }
+                                  className="admin-input"
+                                />
+                              </div>
+                              <div>
+                                <label className="admin-label">Title</label>
+                                <input
+                                  type="text"
+                                  value={h.title}
+                                  onChange={(e) =>
+                                    updateTimelineItem(h.id, { title: e.target.value })
+                                  }
+                                  className="admin-input"
+                                />
+                              </div>
+                              <div>
+                                <label className="admin-label">Issuer / Organization</label>
+                                <input
+                                  type="text"
+                                  value={h.organization}
+                                  onChange={(e) =>
+                                    updateTimelineItem(h.id, { organization: e.target.value })
+                                  }
+                                  className="admin-input"
+                                />
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* ═══ TAB 8: GOOGLE PLAY CONSOLE MANAGER ═══ */}
+              {tab === 'play-console' && <AdminPlayConsoleTab onToast={showToast} />}
             </div>
           </div>
         </div>

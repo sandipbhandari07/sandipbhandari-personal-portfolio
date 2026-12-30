@@ -5,8 +5,6 @@ import { RoundedBox } from '@react-three/drei';
 import {
   createBasketballTexture,
   createCR7JerseyTexture,
-  createDota2EmblemTexture,
-  createDota2StatsTexture,
   createFootballTexture,
   createRealMadridFrameTexture,
   createSiuuuTextTexture,
@@ -14,14 +12,11 @@ import {
   createVinylCDTexture,
 } from './dioramaTextures';
 import { iuMusicPlayer } from '@/lib/iuMusicPlayer';
-import { isMobilePhone } from '@/utils/mobilePerf';
 
 const FLOOR_Y = 0.26;
 
 interface PersonalBelongingsProps {
   isLight: boolean;
-  dotaCardOpen: boolean;
-  onToggleDotaCard: (open: boolean) => void;
   onNotifyHobby?: (msg: string) => void;
 }
 
@@ -32,12 +27,9 @@ interface PersonalBelongingsProps {
  * 3. Compact IU Music Spotify Tabletop Stand + spinning mini 3D CD on the left corner of the PC desk!
  * 4. Minimalist Walnut 2-Tier Ball Stand (Football & Basketball cleanly racked, click to juggle/dribble!)
  * 5. Tidy Trekking & Hiking Gear Station (Backpack + Trekking Poles + Aligned Hiking Boots on gear mat, off the rug!)
- * 6. Dota 2 Gamer Shrine featuring the sculpted 3D Dota 2 Logo in the center + Archon ring + Spectre 80% WR hologram!
  */
 export function PersonalBelongings({
   isLight,
-  dotaCardOpen,
-  onToggleDotaCard,
   onNotifyHobby,
 }: PersonalBelongingsProps) {
   // Album CD starts neatly closed; clicking opens the CD and plays royalty-free IU-inspired music (3D mode only!)
@@ -96,29 +88,13 @@ export function PersonalBelongings({
   const trekCompassRef = useRef<THREE.Group | null>(null);
   const trekAnimT = useRef(-1);
 
-  const dotaLogoRef = useRef<THREE.Group | null>(null);
-  const dotaBladesRef = useRef<THREE.Group | null>(null);
-  const dotaCardRef = useRef<THREE.Group | null>(null);
-  const dotaBurstT = useRef(-1);
-
-  const isMobile = useMemo(() => isMobilePhone(), []);
-  const [dotaEverOpened, setDotaEverOpened] = useState(false);
-  useEffect(() => {
-    if (dotaCardOpen) setDotaEverOpened(true);
-  }, [dotaCardOpen]);
-
-  // High-DPI Textures (automatically downscaled on mobile; Dota 2 hologram card lazy-loaded on mobile!)
+  // High-DPI Textures (automatically downscaled on mobile)
   const cr7JerseyTex = useMemo(() => createCR7JerseyTexture(), []);
   const realMadridFrameTex = useMemo(() => createRealMadridFrameTexture(), []);
   const spotifyIUTex = useMemo(() => createSpotifyIUTexture(iuPlaying), [iuPlaying]);
   const vinylCDTex = useMemo(() => createVinylCDTexture(), []);
   const footballTex = useMemo(() => createFootballTexture(), []);
   const basketballTex = useMemo(() => createBasketballTexture(), []);
-  const dota2EmblemTex = useMemo(() => createDota2EmblemTexture(), []);
-  const dota2StatsTex = useMemo(
-    () => (!isMobile || dotaCardOpen || dotaEverOpened ? createDota2StatsTexture() : null),
-    [isMobile, dotaCardOpen, dotaEverOpened],
-  );
   const siuuuTextTex = useMemo(() => createSiuuuTextTexture(), []);
 
   useEffect(() => () => cr7JerseyTex.dispose(), [cr7JerseyTex]);
@@ -127,8 +103,6 @@ export function PersonalBelongings({
   useEffect(() => () => vinylCDTex.dispose(), [vinylCDTex]);
   useEffect(() => () => footballTex.dispose(), [footballTex]);
   useEffect(() => () => basketballTex.dispose(), [basketballTex]);
-  useEffect(() => () => dota2EmblemTex.dispose(), [dota2EmblemTex]);
-  useEffect(() => () => { dota2StatsTex?.dispose(); }, [dota2StatsTex]);
   useEffect(() => () => siuuuTextTex.dispose(), [siuuuTextTex]);
 
   // Resting CR7 SIUUU! iconic open-arm diagonal downward-and-back angle
@@ -320,32 +294,6 @@ export function PersonalBelongings({
           trekCompassRef.current.scale.setScalar(Math.max(0.01, sc));
         }
       }
-    }
-
-    // 7. Dota 2 Shrine — Central Sculpted 3D Dota 2 Logo Spin + Spectre Blades + Hologram Card
-    if (dotaLogoRef.current) {
-      dotaLogoRef.current.position.y = 0.44 + Math.sin(t * 2.1) * 0.028;
-      dotaLogoRef.current.rotation.y += dt * (dotaBurstT.current >= 0 ? 5.8 : 0.85);
-    }
-    if (dotaBladesRef.current) {
-      if (dotaBurstT.current >= 0) {
-        dotaBurstT.current += dt * 1.2;
-        if (dotaBurstT.current >= 1.3) dotaBurstT.current = -1;
-      }
-      const speed = dotaBurstT.current >= 0 ? 7.5 : dotaCardOpen ? 2.4 : 1.05;
-      dotaBladesRef.current.rotation.y -= dt * speed;
-    }
-    if (dotaCardRef.current) {
-      const targetS = dotaCardOpen ? 1 : 0.001;
-      const sc = THREE.MathUtils.damp(dotaCardRef.current.scale.x, targetS, 8, dt);
-      dotaCardRef.current.scale.setScalar(sc);
-      dotaCardRef.current.position.y = THREE.MathUtils.damp(
-        dotaCardRef.current.position.y,
-        dotaCardOpen ? 1.54 + Math.sin(t * 1.7) * 0.022 : 0.65,
-        8,
-        dt,
-      );
-      dotaCardRef.current.visible = sc > 0.02;
     }
   });
 
@@ -839,155 +787,6 @@ export function PersonalBelongings({
             ))}
           </group>
         ))}
-      </group>
-
-      {/* ═══════════════════════════════════════════════════════════════════════
-          F. DOTA 2 GAMER SHRINE — MOVED CLEANLY AWAY FROM THE DESK (FRONT-RIGHT CORNER!)
-         ═══════════════════════════════════════════════════════════════════════ */}
-      <group
-        position={[2.16, FLOOR_Y, 1.56]}
-        rotation={[0, -0.68, 0]}
-        onClick={(e) => {
-          e.stopPropagation();
-          dotaBurstT.current = 0;
-          const next = !dotaCardOpen;
-          onToggleDotaCard(next);
-          onNotifyHobby?.(
-            next
-              ? '⚔️ Dota 2 — Archon Rank · Spectre 80% WR (Offlaner & Safelaner)!'
-              : '⚔️ Dota 2 Spectre Haunt Hologram minimized',
-          );
-        }}
-        onPointerOver={(e) => {
-          e.stopPropagation();
-          setPointer(true);
-        }}
-        onPointerOut={() => setPointer(false)}
-      >
-        {/* Obsidian Hexagonal Collector Pedestal with Glowing Crimson Rim */}
-        <mesh position={[0, 0.075, 0]} castShadow receiveShadow>
-          <cylinderGeometry args={[0.3, 0.34, 0.15, 6]} />
-          <meshStandardMaterial color="#141120" roughness={0.38} metalness={0.6} />
-        </mesh>
-        <mesh position={[0, 0.154, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[0.23, 0.29, 6]} />
-          <meshStandardMaterial
-            color="#e11d48"
-            emissive="#e11d48"
-            emissiveIntensity={dotaCardOpen ? 1.8 : 0.95}
-            side={THREE.DoubleSide}
-          />
-        </mesh>
-
-        {/* Golden Archon Rank Halo Ring */}
-        <mesh position={[0, 0.22, 0]} rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[0.22, 0.015, 10, 28]} />
-          <meshStandardMaterial
-            color="#fbbf24"
-            emissive="#f59e0b"
-            emissiveIntensity={0.65}
-            roughness={0.24}
-            metalness={0.86}
-          />
-        </mesh>
-
-        {/* AUTHENTIC SCULPTED 3D DOTA 2 LOGO CENTERPIECE (Beveled Metallic Slab + Raised Crimson 3-Shard Relief!) */}
-        <group ref={dotaLogoRef} position={[0, 0.44, 0]}>
-          {/* Main Beveled Obsidian & Crimson Block */}
-          <RoundedBox args={[0.25, 0.25, 0.056]} radius={0.016} castShadow>
-            <meshStandardMaterial color="#2a0a10" roughness={0.32} metalness={0.72} />
-          </RoundedBox>
-          {/* High-DPI Authentic Dota 2 Logo Front & Back Faces */}
-          <mesh position={[0, 0, 0.03]}>
-            <planeGeometry args={[0.225, 0.225]} />
-            <meshStandardMaterial
-              map={dota2EmblemTex}
-              emissive="#ef4444"
-              emissiveMap={dota2EmblemTex}
-              emissiveIntensity={dotaCardOpen ? 1.25 : 0.72}
-              roughness={0.28}
-              metalness={0.4}
-            />
-          </mesh>
-          <mesh position={[0, 0, -0.03]} rotation={[0, Math.PI, 0]}>
-            <planeGeometry args={[0.225, 0.225]} />
-            <meshStandardMaterial
-              map={dota2EmblemTex}
-              emissive="#ef4444"
-              emissiveMap={dota2EmblemTex}
-              emissiveIntensity={dotaCardOpen ? 1.25 : 0.72}
-              roughness={0.28}
-              metalness={0.4}
-            />
-          </mesh>
-          {/* Raised 3D Sculpted Crimson Relief Bars (Central River + Dire & Radiant Shards) */}
-          {[0.033, -0.033].map((zFace, fi) => (
-            <group key={`dota-relief-${fi}`} position={[0, 0, zFace]}>
-              {/* Central Diagonal River Slash */}
-              <mesh rotation={[0, 0, -Math.PI / 4]}>
-                <boxGeometry args={[0.21, 0.038, 0.014]} />
-                <meshStandardMaterial color="#ef4444" emissive="#dc2626" emissiveIntensity={1.1} roughness={0.25} metalness={0.6} />
-              </mesh>
-              {/* Top-Right Dire Shard */}
-              <mesh position={[0.056, 0.056, 0]}>
-                <boxGeometry args={[0.044, 0.044, 0.014]} />
-                <meshStandardMaterial color="#ef4444" emissive="#dc2626" emissiveIntensity={1.1} roughness={0.25} metalness={0.6} />
-              </mesh>
-              {/* Bottom-Left Radiant Shard */}
-              <mesh position={[-0.056, -0.056, 0]}>
-                <boxGeometry args={[0.044, 0.044, 0.014]} />
-                <meshStandardMaterial color="#ef4444" emissive="#dc2626" emissiveIntensity={1.1} roughness={0.25} metalness={0.6} />
-              </mesh>
-            </group>
-          ))}
-        </group>
-
-        {/* Orbiting Violet Spectre Spectral Dagger Blades */}
-        <group ref={dotaBladesRef} position={[0, 0.44, 0]}>
-          {[0, 1, 2].map((bi) => {
-            const angle = (bi * Math.PI * 2) / 3;
-            return (
-              <mesh
-                key={`sblade-${bi}`}
-                position={[Math.cos(angle) * 0.26, 0, Math.sin(angle) * 0.26]}
-                rotation={[0.35, -angle, 0.4]}
-                castShadow
-              >
-                <coneGeometry args={[0.028, 0.2, 4]} />
-                <meshStandardMaterial
-                  color="#c084fc"
-                  emissive="#a855f7"
-                  emissiveIntensity={1.2}
-                  roughness={0.22}
-                  metalness={0.7}
-                />
-              </mesh>
-            );
-          })}
-        </group>
-
-        {/* Floating High-DPI Dota 2 Holographic Stats Board (angled cleanly toward viewer from front-right corner!) */}
-        <group
-          ref={dotaCardRef}
-          position={[-0.28, 1.54, 0.08]}
-          rotation={[0, 0.68 + 0.62, 0]}
-          scale={[0.001, 0.001, 0.001]}
-          visible={false}
-        >
-          <RoundedBox args={[1.64, 1.1, 0.045]} radius={0.025} smoothness={4} castShadow>
-            <meshStandardMaterial color="#140d24" roughness={0.32} metalness={0.4} />
-          </RoundedBox>
-          <mesh position={[0, 0, 0.026]}>
-            <planeGeometry args={[1.56, 1.03]} />
-            <meshStandardMaterial
-              map={dota2StatsTex}
-              emissive="#ffffff"
-              emissiveMap={dota2StatsTex}
-              emissiveIntensity={isLight ? 0.55 : 0.85}
-              roughness={0.32}
-            />
-          </mesh>
-        </group>
       </group>
     </group>
   );

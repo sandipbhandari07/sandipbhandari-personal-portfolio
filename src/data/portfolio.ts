@@ -59,6 +59,7 @@ export interface LiveAppItem {
 }
 
 export type PlayAppPhase = 'live' | 'testing' | 'production';
+export type PlayAppDemoType = 'none' | 'interactive' | 'web' | 'barista';
 
 export interface ConsoleDeveloper {
   id: string;
@@ -107,6 +108,9 @@ export interface PlayConsoleApp {
   playStoreUrl: string;
   appStoreUrl: string;
   liveUrl: string;
+  demoType?: PlayAppDemoType;
+  demoUrl?: string;
+  showInSimpleView?: boolean;
   privacyNote: string;
   accentColor: string;
   order: number;
@@ -221,9 +225,85 @@ Practice across 15 quiz categories, 5 exam modes, 105+ interactive questions, an
     playStoreUrl: '',
     appStoreUrl: '',
     liveUrl: 'https://github.com/sandipbhandari07/barista-academy',
+    demoType: 'barista',
+    demoUrl: '',
+    showInSimpleView: true,
     privacyNote: '',
     accentColor: '#c68b59',
     order: 0,
+    createdAt: '2026-12-30T00:00:00.000Z',
+    updatedAt: '2026-12-30T00:00:00.000Z',
+  },
+  {
+    id: 'paisapal',
+    slug: 'paisapal',
+    title: 'PaisaPal',
+    phase: 'testing',
+    shortDescription:
+      '100% offline-first personal finance app built for Nepal — dual BS & AD calendars, Nepali bank & e-wallet SMS parsing, category budgets, biometric vault lock, and encrypted local backups.',
+    longDescription: `Track Every Rupee. Own Your Privacy.
+
+PaisaPal is a complete, 100% offline-first personal finance and expense tracking application built specifically for Nepal — supporting both Bikram Sambat (BS) and Gregorian (AD) calendars, Nepali bank & e-wallet alert parsing, visual analytics, biometric vault lock, and encrypted local backups with zero login, zero cloud servers, and zero telemetry.
+
+DUAL BIKRAM SAMBAT (BS) & GREGORIAN (AD) CALENDARS
+Switch seamlessly between Nepali Bikram Sambat (BS) and Gregorian (AD) calendars across every dashboard total, monthly budget cycle, trend chart, and ledger row — with exact integer paisa accounting (100 paisa = NPR 1) so totals never suffer floating-point drift.
+
+NEPALI BANK & E-WALLET SMART SMS PARSING
+Automatically parse transaction alerts from Nepali commercial banks and popular digital wallets (eSewa, Khalti, IME Pay, PrabhuPay, connectIPS) directly on your phone. A strict 100% OTP/MPIN Privacy Gate automatically rejects login codes and sensitive messages before they ever touch storage, while a built-in Rule Trainer lets you add custom rules for local cooperatives and merchants.
+
+ZERO CLOUD · BIOMETRIC VAULT & ENCRYPTED BACKUPS
+Every transaction stays strictly on your device in local SQLite storage. Protect your ledger with a salted PBKDF2-HMAC-SHA256 PIN and Fingerprint/Face Unlock, export dual-date RFC 4180 CSV spreadsheets, or create passphrase-encrypted ChaCha20 + HMAC-SHA256 backups anytime.
+
+CORE MODULES & SCREENS
+1. Overview Dashboard — Instant BS | AD switcher, month stepper, Net Cashflow hero card, savings rate %, excluded self-transfers, quick actions & recent activity
+2. Cashflow Analytics & Charts — Interactive 6-month Gain vs. Expenditure trend bars, Category Donut chart, Payment Channel comparison & Top Merchants ranking
+3. Searchable Transaction Ledger — Chronological dual-date ledger with instant search across merchants, accounts, categories & notes plus inline editing
+4. Vaults & Monthly Budgets — Unified account manager for Nepali banks, e-wallets & cash paired with BS/AD monthly budgets and 80% / 100% alert thresholds
+5. SMS & E-Wallet Sync + Rule Trainer — Chunked historical inbox scanner (1,000–5,000+ SMS), live alert ingestion, strict OTP privacy filter & custom bank rule trainer
+6. Security, Export & Encrypted Backup — Light & Dark mode, salted PBKDF2 PIN + Biometric lock with cooldown, dual AD/BS CSV export & ChaCha20 encrypted backup/restore`,
+    logoUrl: './images/apps/paisapal/logo.png',
+    bannerUrl: './images/apps/paisapal/banner.png',
+    screenshots: [
+      './images/apps/paisapal/screen-1.png',
+      './images/apps/paisapal/screen-2.png',
+      './images/apps/paisapal/screen-3.png',
+      './images/apps/paisapal/screen-4.png',
+      './images/apps/paisapal/screen-5.png',
+      './images/apps/paisapal/screen-6.png',
+    ],
+    category: 'Finance',
+    platform: 'Android & iOS (Expo / React Native)',
+    version: '1.0.0',
+    packageName: 'com.paisapal.finance',
+    developedBy: 'Noyal Nakarmi',
+    contentRating: 'Everyone · Family Friendly',
+    priceLabel: 'Free · Non-Commercial',
+    features: [
+      '100% offline-first SQLite vault — zero login, zero cloud servers, zero ads',
+      'Instant Bikram Sambat (BS) & Gregorian (AD) dual calendar switching everywhere',
+      'On-device Nepali bank & e-wallet SMS parser (eSewa, Khalti, IME Pay, connectIPS)',
+      'Strict 100% OTP / MPIN Privacy Gate rejects sensitive codes automatically',
+      'Exact integer paisa accounting with automatic self-transfer exclusion',
+      '6-month cashflow trend bars, category donut charts & top merchant analytics',
+      'BS/AD monthly category budgets with 80% and 100% threshold alerts',
+      'Salted PBKDF2 PIN + Biometric lock, RFC 4180 CSV export & ChaCha20 encrypted backups',
+    ],
+    releaseNotes: `v1.0.0 Closed Testing Build of PaisaPal (by Noyal Nakarmi):
+• Complete offline-first personal finance engine built for Nepal with BS & AD calendar support
+• Smart on-device SMS/notification parser for Nepali commercial banks & e-wallets with 100% OTP privacy filtering
+• Interactive cashflow trend charts, category donut breakdown, channel comparisons & top merchants
+• Monthly category budgets with 80% / 100% spending alerts & unified Bank / Wallet / Cash vaults
+• Salted PBKDF2 PIN + Fingerprint/Face ID vault lock, dual-date CSV export & ChaCha20 encrypted local backups
+• Verified with 120 automated unit & performance tests across crypto, BS/AD round-trips & SMS corpus parsing`,
+    playStoreUrl: '',
+    appStoreUrl: '',
+    liveUrl: 'https://github.com/Noyal080/paisal-pal',
+    demoType: 'interactive',
+    demoUrl: '',
+    showInSimpleView: false,
+    privacyNote: '',
+    accentColor: '#0f766e',
+    order: 1,
     createdAt: '2026-12-30T00:00:00.000Z',
     updatedAt: '2026-12-30T00:00:00.000Z',
   },

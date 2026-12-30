@@ -641,74 +641,37 @@ export function InteractiveBaristaDemo({
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/82 p-3 backdrop-blur-xl animate-[fadeIn_220ms_ease-out] sm:p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/82 p-3 backdrop-blur-xl animate-[fadeIn_220ms_ease-out] sm:p-5"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative flex max-h-[96vh] w-full max-w-4xl flex-col items-center gap-5 lg:flex-row lg:items-center lg:justify-center lg:gap-10"
+        className="relative flex flex-col items-center gap-3"
       >
-        {/* Left Info Side Panel on Desktop */}
-        <div className="hidden max-w-xs space-y-5 text-left text-white lg:block">
-          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-3 py-1 font-mono text-[11px] font-bold text-emerald-300">
-            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span>Interactive Mobile Simulator</span>
-          </div>
+        {/* Minimal Floating Top Control Bar (matches PaisaPal Simulator — zero side text!) */}
+        <div className="flex w-full max-w-[364px] items-center justify-between gap-2 px-1 text-xs text-white/90">
+          <span className="inline-flex items-center gap-2 rounded-full border border-amber-400/35 bg-amber-950/70 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-200 backdrop-blur-md">
+            <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
+            <span>Barista Academy · Live</span>
+          </span>
 
-          <div className="space-y-2">
-            <h2 className="font-[var(--font-display)] text-3xl font-extrabold tracking-tight">
-              Try Barista Academy Live
-            </h2>
-            <p className="text-sm leading-relaxed text-slate-300">
-              Tap and interact with the phone screen directly — complete lessons, chat with the Offline AI Barista Coach, take quizzes, dial in espresso ratios, and run the live barista timer.
-            </p>
-          </div>
-
-          <div className="space-y-2.5 rounded-2xl border border-white/10 bg-white/5 p-4 text-xs text-slate-300 backdrop-blur-md">
-            <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-300">
-              Try These Inside The Phone
-            </p>
-            <ul className="space-y-1.5">
-              <li>• Tap <strong>Learn</strong> → read any of the 13 modules &amp; mark complete</li>
-              <li>• Tap <strong>AI Coach</strong> → ask <em>&quot;24g V60&quot;</em> or <em>&quot;Why sour?&quot;</em></li>
-              <li>• Tap <strong>Practice</strong> → take the barista exam &amp; flip flashcards</li>
-              <li>• Tap <strong>Tools</strong> → drag Espresso sliders or start the live timer</li>
-            </ul>
-          </div>
-
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={resetDemo}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/20 cursor-pointer"
+              title="Reset Demo"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white hover:bg-white/20 cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              <span>Reset Demo</span>
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-500 cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/10 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-white hover:bg-rose-600 cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />
-              <span>Close Simulator</span>
+              <span>Close</span>
             </button>
           </div>
-        </div>
-
-        {/* Mobile Close Top Pill (visible on small screens) */}
-        <div className="flex w-full max-w-[350px] items-center justify-between lg:hidden">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-3 py-1 font-mono text-[10px] font-bold text-emerald-300">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            Live Mobile Demo
-          </span>
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-bold text-white cursor-pointer"
-          >
-            <X className="h-3.5 w-3.5" />
-            <span>Close</span>
-          </button>
         </div>
 
         {/* ═══ REALISTIC INTERACTIVE SMARTPHONE EMULATOR ═══ */}
@@ -722,7 +685,7 @@ export function InteractiveBaristaDemo({
             }}
           />
 
-          <div className="relative z-10 flex h-[690px] max-h-[84vh] w-[346px] max-w-[92vw] flex-col overflow-hidden rounded-[46px] border-[7px] border-slate-800 bg-slate-950 p-1.5 shadow-[0_32px_90px_rgba(0,0,0,0.75)] ring-1 ring-white/20">
+          <div className="relative z-10 flex h-[710px] max-h-[86vh] w-[364px] max-w-[94vw] flex-col overflow-hidden rounded-[48px] border-[7px] border-slate-800 bg-slate-950 p-1.5 shadow-[0_32px_95px_rgba(0,0,0,0.75)] ring-1 ring-white/20">
             {/* Inner Phone Screen */}
             <div
               className="relative flex h-full w-full flex-col overflow-hidden rounded-[38px] transition-colors duration-300"

@@ -473,7 +473,6 @@ export function CinemaScene({
 
   // Interactive 3D sub-section states
   const [openDesktopFolder, setOpenDesktopFolder] = useState<number | null>(null);
-  const [dotaCardOpen, setDotaCardOpen] = useState(false);
   const [liveAppsPhoneOpen, setLiveAppsPhoneOpen] = useState(false);
   const [hobbyToast, setHobbyToast] = useState<string | null>(null);
   const hobbyTimerRef = useRef<number | null>(null);
@@ -498,13 +497,11 @@ export function CinemaScene({
       setOpenDesktopFolder(null);
     }
     if (focusedZone) {
-      setDotaCardOpen(false);
       setLiveAppsPhoneOpen(false);
     }
   }, [focusedZone]);
 
   useEffect(() => {
-    setDotaCardOpen(false);
     setLiveAppsPhoneOpen(false);
     setSelectedLibraryItem(null);
     setOpenDesktopFolder(null);
@@ -561,11 +558,16 @@ export function CinemaScene({
           stencil: false,
           depth: true,
         }}
+        onCreated={({ gl }) => {
+          const canvas = gl.domElement;
+          const onLost = (ev: Event) => {
+            ev.preventDefault();
+          };
+          canvas.addEventListener('webglcontextlost', onLost, false);
+        }}
         onPointerMissed={() => {
           if (focusedZone) {
             onSelectObject(null);
-          } else if (dotaCardOpen) {
-            setDotaCardOpen(false);
           } else if (liveAppsPhoneOpen) {
             setLiveAppsPhoneOpen(false);
           }
@@ -591,7 +593,6 @@ export function CinemaScene({
                 selectedLibraryItem={selectedLibraryItem}
                 skillGroupIndex={skillGroupIndex}
                 selectedSkillLogo={selectedSkillLogo}
-                dotaCardOpen={dotaCardOpen}
                 liveAppsPhoneOpen={liveAppsPhoneOpen}
                 theme={theme}
                 hoveredZone={hoveredZone}
@@ -601,13 +602,8 @@ export function CinemaScene({
                 onFlipAboutPage={handleFlipAboutPage}
                 onSelectLibraryItem={setSelectedLibraryItem}
                 onSelectSkillLogo={handleSelectSkillLogo}
-                onToggleDotaCard={(open) => {
-                  setDotaCardOpen(open);
-                  if (open) setLiveAppsPhoneOpen(false);
-                }}
                 onToggleLiveAppsPhone={(open) => {
                   setLiveAppsPhoneOpen(open);
-                  if (open) setDotaCardOpen(false);
                 }}
                 onOpenPlayConsole={() => {
                   setLiveAppsPhoneOpen(false);
@@ -662,7 +658,7 @@ export function CinemaScene({
         <HotspotProjector
           pinRefs={pinRefs}
           pinLayerRef={pinLayerRef}
-          hidePins={Boolean(focusedZone) || dotaCardOpen || liveAppsPhoneOpen}
+          hidePins={Boolean(focusedZone) || liveAppsPhoneOpen}
           controlsRef={controlsRef}
         />
         <IsometricCameraDirector
@@ -708,8 +704,8 @@ export function CinemaScene({
         })}
       </div>
 
-      {/* Playful Micro-Toast, Close Dota 2 Pill & Live Apps 3D Phone Bar */}
-      {!focusedZone && (hobbyToast || dotaCardOpen || liveAppsPhoneOpen) && (
+      {/* Playful Micro-Toast & Live Apps 3D Phone Bar */}
+      {!focusedZone && (hobbyToast || liveAppsPhoneOpen) && (
         <div className="pointer-events-none fixed inset-x-0 bottom-5 z-20 flex justify-center px-4">
           <div
             onPointerDown={(e) => e.stopPropagation()}
@@ -758,19 +754,7 @@ export function CinemaScene({
                 </button>
               </>
             ) : (
-              <>
-                {hobbyToast && <span>{hobbyToast}</span>}
-                {dotaCardOpen && (
-                  <button
-                    type="button"
-                    onClick={() => setDotaCardOpen(false)}
-                    className="inline-flex items-center gap-1 rounded-full bg-[var(--accent)] px-2.5 py-1 text-[11px] font-semibold text-white dark:text-slate-950 transition-opacity hover:opacity-90 cursor-pointer"
-                  >
-                    <X className="h-3 w-3" />
-                    <span>Close Card</span>
-                  </button>
-                )}
-              </>
+              <>{hobbyToast && <span>{hobbyToast}</span>}</>
             )}
           </div>
         </div>

@@ -50,7 +50,6 @@ interface TheaterArchitectureProps {
   selectedLibraryItem: LibraryItemId | null;
   skillGroupIndex: number;
   selectedSkillLogo: SkillLogoId | null;
-  dotaCardOpen: boolean;
   liveAppsPhoneOpen: boolean;
   theme: ThemeMode;
   hoveredZone?: TheaterZoneId | null;
@@ -60,7 +59,6 @@ interface TheaterArchitectureProps {
   onFlipAboutPage?: (dir: 1 | -1) => void;
   onSelectLibraryItem?: (item: LibraryItemId | null) => void;
   onSelectSkillLogo?: (logo: SkillLogoId) => void;
-  onToggleDotaCard: (open: boolean) => void;
   onToggleLiveAppsPhone: (open: boolean) => void;
   onOpenPlayConsole: () => void;
   onDownloadCv: () => void;
@@ -110,7 +108,6 @@ export function TheaterArchitecture({
   selectedLibraryItem,
   skillGroupIndex,
   selectedSkillLogo,
-  dotaCardOpen,
   liveAppsPhoneOpen,
   theme,
   hoveredZone = null,
@@ -120,7 +117,6 @@ export function TheaterArchitecture({
   onFlipAboutPage,
   onSelectLibraryItem,
   onSelectSkillLogo,
-  onToggleDotaCard,
   onToggleLiveAppsPhone,
   onOpenPlayConsole,
   onDownloadCv,
@@ -1982,6 +1978,7 @@ export function TheaterArchitecture({
             <mesh position={[0, 0, 0.025]}>
               <planeGeometry args={[1.56, 1.09]} />
               <meshStandardMaterial
+                key={projectCardTex ? 'proj-tex' : 'proj-empty'}
                 map={projectCardTex}
                 emissive="#ffffff"
                 emissiveMap={projectCardTex}
@@ -2099,7 +2096,7 @@ export function TheaterArchitecture({
             </group>
           </group>
 
-          {/* Enlarged Floating 3D Smartphone — Click profile screen to launch SampadyaX Play Console page with smooth mobile app transition! */}
+          {/* Enlarged Floating 3D Smartphone — Sleek Titanium Frame & Editorial SampadyaX Console Screen */}
           <group
             ref={livePhonePopupRef}
             position={[-1.18, 1.55, 0.44]}
@@ -2120,11 +2117,39 @@ export function TheaterArchitecture({
               onOpenPlayConsole();
             }}
           >
-            <RoundedBox args={[0.88, 1.56, 0.065]} radius={0.065} smoothness={4} castShadow>
-              <meshStandardMaterial color="#111827" roughness={0.28} metalness={0.68} />
+            {/* Subtle Rounded Studio Rim Glow behind the Titanium Frame */}
+            <RoundedBox args={[0.935, 1.635, 0.02]} radius={0.088} smoothness={4} position={[0, 0, -0.024]}>
+              <meshBasicMaterial
+                color="#f43f5e"
+                transparent
+                opacity={0.22}
+                depthWrite={false}
+              />
             </RoundedBox>
-            <mesh position={[0, 0, 0.035]}>
-              <planeGeometry args={[0.8, 1.44]} />
+            {/* Brushed Titanium Chassis */}
+            <RoundedBox args={[0.9, 1.6, 0.058]} radius={0.075} smoothness={4} castShadow>
+              <meshStandardMaterial color="#1b2230" roughness={0.22} metalness={0.82} />
+            </RoundedBox>
+            {/* Side Hardware Buttons (Power + Volume) */}
+            <mesh position={[0.456, 0.24, 0]}>
+              <boxGeometry args={[0.014, 0.16, 0.022]} />
+              <meshStandardMaterial color="#334155" roughness={0.25} metalness={0.85} />
+            </mesh>
+            <mesh position={[-0.456, 0.32, 0]}>
+              <boxGeometry args={[0.014, 0.11, 0.022]} />
+              <meshStandardMaterial color="#334155" roughness={0.25} metalness={0.85} />
+            </mesh>
+            <mesh position={[-0.456, 0.16, 0]}>
+              <boxGeometry args={[0.014, 0.11, 0.022]} />
+              <meshStandardMaterial color="#334155" roughness={0.25} metalness={0.85} />
+            </mesh>
+            {/* Ultra-Thin Deep Obsidian Bezel */}
+            <RoundedBox args={[0.855, 1.545, 0.012]} radius={0.058} smoothness={4} position={[0, 0, 0.028]}>
+              <meshStandardMaterial color="#05070b" roughness={0.15} metalness={0.4} />
+            </RoundedBox>
+            {/* Crisp Editorial SampadyaX Console Display */}
+            <mesh position={[0, 0, 0.036]}>
+              <planeGeometry args={[0.815, 1.47]} />
               <meshBasicMaterial map={mobileTex} />
             </mesh>
           </group>
@@ -2210,6 +2235,7 @@ export function TheaterArchitecture({
               <mesh position={[0, 0, 0.028]}>
                 <planeGeometry args={[1.84, 1.17]} />
                 <meshStandardMaterial
+                  key={skillMatrixTex ? 'skill-tex' : 'skill-empty'}
                   map={skillMatrixTex}
                   emissive="#ffffff"
                   emissiveMap={skillMatrixTex}
@@ -2625,7 +2651,11 @@ export function TheaterArchitecture({
           </RoundedBox>
           <mesh position={[0, 0, 0.02]}>
             <planeGeometry args={[1.06, 0.72]} />
-            <meshBasicMaterial map={contactLetterTex} color={isLight ? '#ffffff' : '#f1eee8'} />
+            <meshBasicMaterial
+              key={contactLetterTex ? 'letter-tex' : 'letter-empty'}
+              map={contactLetterTex}
+              color={isLight ? '#ffffff' : '#f1eee8'}
+            />
           </mesh>
         </group>
 
@@ -2688,8 +2718,6 @@ export function TheaterArchitecture({
          ═══════════════════════════════════════════════════════════════════════ */}
       <PersonalBelongings
         isLight={isLight}
-        dotaCardOpen={dotaCardOpen}
-        onToggleDotaCard={onToggleDotaCard}
         onNotifyHobby={onNotifyHobby}
       />
     </group>

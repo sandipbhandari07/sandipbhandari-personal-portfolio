@@ -13,6 +13,7 @@ import { type PlayConsoleApp, type ProjectItem, type TheaterZoneId } from '@/dat
 import { PortfolioProvider, usePortfolio } from '@/context/PortfolioContext';
 import { auth } from '@/lib/firebase';
 import { iuMusicPlayer } from '@/lib/iuMusicPlayer';
+import { isMobilePhone } from '@/utils/mobilePerf';
 import { CinemaScene } from '@/components/three/CinemaScene';
 import { SceneErrorBoundary } from '@/components/three/SceneErrorBoundary';
 import { ProjectDetailModal } from '@/components/hud/ProjectDetailModal';
@@ -44,7 +45,7 @@ function parseHashRoute(): AppRoute {
     }
     return { page: 'play-console' };
   }
-  if (parts[0] === 'privacy-policy') {
+  if (parts[0] === 'privacy-policy' || parts[0] === 'play-privacy') {
     return { page: 'play-privacy' };
   }
   return { page: 'portfolio' };
@@ -59,8 +60,12 @@ function routeToHash(route: AppRoute): string {
 
 function getInitialTheme(): ThemeMode {
   if (typeof window === 'undefined') return 'dark';
-  const saved = localStorage.getItem('cinema_theme');
-  return saved === 'light' ? 'light' : 'dark';
+  try {
+    const saved = localStorage.getItem('cinema_theme');
+    return saved === 'light' ? 'light' : 'dark';
+  } catch {
+    return 'dark';
+  }
 }
 
 function PortfolioAppShell() {
@@ -92,10 +97,17 @@ function PortfolioAppShell() {
   });
   const [scrolledSimple, setScrolledSimple] = useState(false);
 
-  // Mobile opens in Simple View first; PC/desktop opens directly in 3D Studio View
+  // Refs for Simple View smooth SB pill expansion + Sandip Bhandari Hero <-> Topbar glide
+  const simpleHeroNameRef = useRef<HTMLSpanElement | null>(null);
+  const simpleSbBadgeRef = useRef<HTMLSpanElement | null>(null);
+  const simpleDockWrapRef = useRef<HTMLSpanElement | null>(null);
+  const simpleDockNameRef = useRef<HTMLSpanElement | null>(null);
+  const simpleFlyerNameRef = useRef<HTMLDivElement | null>(null);
+
+  // Physical mobile phones & narrow screens open in Simple View first; PC/desktop opens in 3D Studio View
   const [readerMode, setReaderMode] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
-    return window.innerWidth < 768;
+    return window.innerWidth < 768 || isMobilePhone();
   });
 
   // Smooth Equal-Duration (3.5s) macOS/iPhone Loading Bar Transition between 3D View <-> Simple View
@@ -279,7 +291,11 @@ function PortfolioAppShell() {
       root.classList.remove('dark');
       root.classList.add('light');
     }
-    localStorage.setItem('cinema_theme', theme);
+    try {
+      localStorage.setItem('cinema_theme', theme);
+    } catch {
+      // Ignore private-mode storage restrictions on mobile browsers
+    }
   }, [theme]);
 
   // Track scroll depth in Simple View for iPhone-style translucent glassy header bar
@@ -305,6 +321,176 @@ function PortfolioAppShell() {
       window.removeEventListener('scroll', onScroll);
     };
   }, [readerMode, route.page]);
+
+  // Smooth scroll-driven flight in Simple View:
+  // Initial topbar shows ONLY the compact [SB] glass box. As you scroll down,
+  // the outer [SB] box smoothly widens while "Sandip Bhandari" glides slowly up
+  // from the Hero into the box — and smoothly glides back down as the box shrinks on scroll up!
+  useEffect(() => {
+    if (!readerMode || route.page !== 'portfolio') return;
+
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
+    const flightDist = 260;
+    const damping = 3.5;
+
+    let rafId = 0;
+    let lastTime = performance.now();
+
+    const computeTarget = () => {
+      const heroEl = simpleHeroNameRef.current;
+      const scrollY = window.scrollY;
+      if (!heroEl) return clamp01(scrollY / flightDist);
+      const heroTop0 = heroEl.getBoundingClientRect().top + scrollY;
+      const startScrollY = Math.max(0, heroTop0 - flightDist);
+      return clamp01((scrollY - startScrollY) / flightDist);
+    };
+
+    let currentP = computeTarget();
+    let targetP = currentP;
+
+    const applyFrame = (p: number) => {
+      const heroEl = simpleHeroNameRef.current;
+      const sbEl = simpleSbBadgeRef.current;
+      const wrapEl = simpleDockWrapRef.current;
+      const dockEl = simpleDockNameRef.current;
+      const flyerEl = simpleFlyerNameRef.current;
+      if (!heroEl || !sbEl || !wrapEl || !dockEl || !flyerEl) return;
+
+      const scrollY = window.scrollY;
+      const heroRect = heroEl.getBoundingClientRect();
+      const sbRect = sbEl.getBoundingClientRect();
+      const w1 = dockEl.offsetWidth || dockEl.scrollWidth;
+      const h1 = dockEl.offsetHeight;
+
+      if (heroRect.width < 1 || heroRect.height < 1 || w1 < 1 || h1 < 1) return;
+
+      const isSm = window.innerWidth >= 640;
+      const targetGap = isSm ? 10 : 8;
+      const targetPadR = isSm ? 6 : 4;
+
+      // Smoothly expand/contract the outer SB glass box in sync with scroll progress
+      const pBox = clamp01(p * 1.08);
+      const eBox = pBox * pBox * (3 - 2 * pBox);
+      wrapEl.style.width = `${(w1 + targetPadR) * eBox}px`;
+      wrapEl.style.marginLeft = `${targetGap * eBox}px`;
+      wrapEl.style.paddingRight = `${targetPadR * eBox}px`;
+
+      if (p <= 0.002) {
+        heroEl.style.opacity = '1';
+        heroEl.style.visibility = 'visible';
+        dockEl.style.opacity = '0';
+        flyerEl.style.visibility = 'hidden';
+        flyerEl.style.opacity = '0';
+        return;
+      }
+
+      if (p >= 0.998) {
+        heroEl.style.opacity = '0';
+        heroEl.style.visibility = 'hidden';
+        dockEl.style.opacity = '1';
+        flyerEl.style.visibility = 'hidden';
+        flyerEl.style.opacity = '0';
+        return;
+      }
+
+      const heroTop0 = heroRect.top + scrollY;
+      const startScrollY = Math.max(0, heroTop0 - flightDist);
+
+      const smoothstep = p * p * (3 - 2 * p);
+      const eFly = 0.2 * p + 0.8 * smoothstep;
+
+      const cx0 = heroRect.left + heroRect.width / 2;
+      const cy0 = heroTop0 - startScrollY + heroRect.height / 2;
+
+      const cx1 = sbRect.right + targetGap + w1 / 2;
+      const cy1 = sbRect.top + sbRect.height / 2;
+
+      const arcY = -Math.sin(Math.PI * eFly) * 12;
+      const cx = cx0 + (cx1 - cx0) * eFly;
+      const cy = cy0 + (cy1 - cy0) * eFly + arcY;
+
+      const fw = flyerEl.offsetWidth || heroRect.width;
+      const fh = flyerEl.offsetHeight || heroRect.height;
+      const targetScale = Math.min(w1 / Math.max(1, fw), h1 / Math.max(1, fh));
+      const scale = 1 + (targetScale - 1) * eFly;
+
+      const dockBlend = p > 0.9 ? (p - 0.9) / 0.098 : 0;
+
+      heroEl.style.opacity = '0';
+      heroEl.style.visibility = 'hidden';
+      dockEl.style.opacity = String(dockBlend);
+      flyerEl.style.visibility = 'visible';
+      flyerEl.style.opacity = String(1 - dockBlend);
+      flyerEl.style.transform = `translate3d(${cx - fw / 2}px, ${cy - fh / 2}px, 0) scale(${scale})`;
+    };
+
+    const tick = (now: number) => {
+      rafId = 0;
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      lastTime = now;
+
+      if (reducedMotion) {
+        currentP = targetP;
+      } else {
+        const alpha = 1 - Math.exp(-damping * dt);
+        currentP += (targetP - currentP) * alpha;
+        if (Math.abs(targetP - currentP) < 0.0005) {
+          currentP = targetP;
+        }
+      }
+
+      applyFrame(currentP);
+
+      if (Math.abs(targetP - currentP) >= 0.0005) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    const scheduleTick = () => {
+      targetP = computeTarget();
+      if (!rafId) {
+        lastTime = performance.now();
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    const handleResize = () => {
+      targetP = computeTarget();
+      applyFrame(currentP);
+      if (Math.abs(targetP - currentP) >= 0.0005 && !rafId) {
+        lastTime = performance.now();
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    applyFrame(currentP);
+    const t1 = window.setTimeout(handleResize, 140);
+    const t2 = window.setTimeout(handleResize, 550);
+    document.fonts?.ready?.then(handleResize).catch(() => {});
+
+    window.addEventListener('scroll', scheduleTick, { passive: true });
+    window.addEventListener('resize', handleResize, { passive: true });
+
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      if (rafId) cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', scheduleTick);
+      window.removeEventListener('resize', handleResize);
+      if (simpleHeroNameRef.current) {
+        simpleHeroNameRef.current.style.opacity = '';
+        simpleHeroNameRef.current.style.visibility = '';
+      }
+      if (simpleFlyerNameRef.current) {
+        simpleFlyerNameRef.current.style.visibility = 'hidden';
+        simpleFlyerNameRef.current.style.opacity = '0';
+      }
+    };
+  }, [readerMode, route.page, portfolio.profile.name]);
 
   const stepReel = useCallback((direction: 1 | -1) => {
     setActiveZone((prev) => {
@@ -430,7 +616,6 @@ function PortfolioAppShell() {
           <PlayAppDetailPage
             app={activePlayApp}
             theme={theme}
-            onToggleTheme={toggleTheme}
             onBackToConsole={() => navigatePlayRoute({ page: 'play-console' })}
           />
         ) : (
@@ -474,31 +659,56 @@ function PortfolioAppShell() {
             <div
               className={
                 readerMode
-                  ? 'mx-auto flex max-w-5xl items-center justify-between gap-2 px-4 sm:px-6 lg:px-8'
+                  ? 'mx-auto flex max-w-5xl items-center justify-between gap-1.5 px-3 sm:gap-2 sm:px-6 lg:px-8'
                   : 'mx-auto flex max-w-7xl items-center justify-between gap-2'
               }
             >
-              {/* Brand Pill — SB + Sandip Bhandari only; smoothly resets view without reloading page */}
-              <button
-                type="button"
-                onClick={handleBrandReset}
-                title={
-                  readerMode
-                    ? 'Smoothly scroll to top'
-                    : 'Smoothly reset back to default room view'
-                }
-                className="cinema-glass pointer-events-auto flex min-w-0 items-center gap-2 rounded-xl px-2.5 py-1.5 text-left transition-colors hover:border-[var(--accent)] cursor-pointer sm:gap-2.5 sm:px-3.5 sm:py-2"
-              >
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] font-mono text-xs font-bold text-[var(--accent-ink)]">
-                  SB
-                </span>
-                <p className="truncate font-[var(--font-display)] text-xs font-bold text-[var(--ink)] sm:text-sm">
-                  {portfolio.profile.name}
-                </p>
-              </button>
+              {/* Brand Pill — In Simple View, starts as compact [SB] box and smoothly expands to welcome flying name on scroll! */}
+              {readerMode ? (
+                <button
+                  type="button"
+                  onClick={handleBrandReset}
+                  title="Smoothly scroll to top"
+                  className="cinema-glass pointer-events-auto flex min-w-0 items-center rounded-xl p-1.5 text-left transition-colors hover:border-[var(--accent)] cursor-pointer sm:p-2"
+                >
+                  <span
+                    ref={simpleSbBadgeRef}
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] font-mono text-xs font-bold text-[var(--accent-ink)]"
+                  >
+                    SB
+                  </span>
+                  <span
+                    ref={simpleDockWrapRef}
+                    style={{ width: '0px', marginLeft: '0px', paddingRight: '0px' }}
+                    className="inline-flex items-center overflow-hidden"
+                  >
+                    <span
+                      ref={simpleDockNameRef}
+                      style={{ opacity: 0 }}
+                      className="inline-block shrink-0 whitespace-nowrap font-[var(--font-display)] text-xs font-bold leading-none tracking-tight text-[var(--ink)] sm:text-sm"
+                    >
+                      {portfolio.profile.name}
+                    </span>
+                  </span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleBrandReset}
+                  title="Smoothly reset back to default room view"
+                  className="cinema-glass pointer-events-auto flex min-w-0 items-center gap-2 rounded-xl px-2.5 py-1.5 text-left transition-colors hover:border-[var(--accent)] cursor-pointer sm:gap-2.5 sm:px-3.5 sm:py-2"
+                >
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] font-mono text-xs font-bold text-[var(--accent-ink)]">
+                    SB
+                  </span>
+                  <p className="truncate font-[var(--font-display)] text-xs font-bold text-[var(--ink)] sm:text-sm">
+                    {portfolio.profile.name}
+                  </p>
+                </button>
+              )}
 
               {/* Clean Futuristic Toggles (Admin Portal is accessible ONLY inside the 3D Studio View!) */}
-              <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
+              <div className="pointer-events-auto flex shrink-0 items-center gap-1 sm:gap-2">
                 {/* Dark / Light Mode Toggle */}
                 <button
                   type="button"
@@ -509,7 +719,7 @@ function PortfolioAppShell() {
                       : 'Switch to Dark Mode (Close Curtains & Turn On Lamp)'
                   }
                   aria-label="Toggle dark and light mode"
-                  className="cinema-glass inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-medium text-[var(--ink)] transition-colors hover:border-[var(--accent)] cursor-pointer"
+                  className="cinema-glass inline-flex h-9 items-center gap-1.5 rounded-xl px-2 text-xs font-medium text-[var(--ink)] transition-colors hover:border-[var(--accent)] cursor-pointer sm:px-3"
                 >
                   {theme === 'dark' ? (
                     <>
@@ -528,12 +738,12 @@ function PortfolioAppShell() {
                 <button
                   type="button"
                   onClick={() => switchViewMode(!readerMode)}
-                  className="cinema-glass inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-medium text-[var(--ink)] transition-colors hover:border-[var(--accent)] cursor-pointer"
+                  className="cinema-glass inline-flex h-9 items-center gap-1 rounded-xl px-2 text-[11px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--accent)] cursor-pointer sm:gap-1.5 sm:px-3 sm:text-xs"
                 >
                   {readerMode ? (
                     <>
                       <Box className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
-                      <span>3D View</span>
+                      <span className="whitespace-nowrap">3D View</span>
                     </>
                   ) : (
                     <>
@@ -547,7 +757,7 @@ function PortfolioAppShell() {
                 <button
                   type="button"
                   onClick={() => downloadActiveCv()}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[var(--amber-bg)] px-3.5 text-xs font-semibold text-white dark:text-slate-950 shadow-sm transition-opacity hover:opacity-90 cursor-pointer"
+                  className="inline-flex h-9 items-center gap-1 rounded-xl bg-[var(--amber-bg)] px-2.5 text-[11px] font-semibold text-white dark:text-slate-950 shadow-sm transition-opacity hover:opacity-90 cursor-pointer sm:gap-1.5 sm:px-3.5 sm:text-xs"
                 >
                   <Download className="h-3.5 w-3.5" />
                   <span>CV</span>
@@ -557,10 +767,23 @@ function PortfolioAppShell() {
             </div>
           </header>
 
+          {/* GPU-Accelerated Flying Name Layer for Simple View (Hero <-> Expanding [SB] Box) */}
+          {readerMode && (
+            <div
+              ref={simpleFlyerNameRef}
+              aria-hidden="true"
+              style={{ visibility: 'hidden', opacity: 0, transformOrigin: '50% 50%' }}
+              className="pointer-events-none fixed left-0 top-0 z-40 whitespace-nowrap font-[var(--font-display)] text-3xl font-bold tracking-tight text-[var(--ink)] will-change-transform sm:text-5xl"
+            >
+              {portfolio.profile.name}
+            </div>
+          )}
+
           {/* Main Experience — always mounted at full viewport size (no transformed wrapper) so WebGL renders at full resolution behind the loading veil! */}
           {readerMode ? (
             <SimpleReaderView
               theme={theme}
+              heroNameRef={simpleHeroNameRef}
               onOpenProject={(p) => setModalProject(p)}
               onSwitchTo3D={() => switchViewMode(false)}
               onOpenPlayConsole={openPlayConsoleAnimated}

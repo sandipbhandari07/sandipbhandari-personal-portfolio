@@ -104,9 +104,12 @@ rules_version = '2';
 //   - playStoreUrl: string (optional, 0..500 chars; empty or http(s) URL)
 //   - appStoreUrl: string (optional, 0..500 chars; empty or http(s) URL)
 //   - liveUrl: string (optional, 0..500 chars; empty or http(s) URL)
+//   - demoType: string (optional, strictly in ['none', 'interactive', 'web', 'barista']; controls Try Live Demo mode from Admin Panel)
+//   - demoUrl: string (optional, 0..500 chars; empty or http(s) URL for hosted web/Flutter-web demo embedded in the smartphone simulator when demoType == 'web')
 //   - privacyNote: string (optional, 0..2000 chars)
 //   - accentColor: string (optional, 0..32 chars)
 //   - order: number (optional, int or float)
+//   - showInSimpleView: bool (optional; controls whether the app appears in Simple View)
 //   - createdAt: string (required, immutable on update if present, 1..64 chars)
 //   - updatedAt: string (required, 1..64 chars)
 //
@@ -423,9 +426,12 @@ service cloud.firestore {
         'playStoreUrl',
         'appStoreUrl',
         'liveUrl',
+        'demoType',
+        'demoUrl',
         'privacyNote',
         'accentColor',
         'order',
+        'showInSimpleView',
         'createdAt',
         'updatedAt'
       ];
@@ -442,6 +448,7 @@ service cloud.firestore {
         'updatedAt'
       ];
       let validPhases = ['live', 'testing', 'production'];
+      let validDemoTypes = ['none', 'interactive', 'web', 'barista'];
 
       return hasOnlyAllowedFields(data, allowedKeys) &&
              hasRequiredFields(data, requiredKeys) &&
@@ -469,9 +476,12 @@ service cloud.firestore {
              (!('playStoreUrl' in data) || isEmptyOrHttpUrl(data.playStoreUrl, 500)) &&
              (!('appStoreUrl' in data) || isEmptyOrHttpUrl(data.appStoreUrl, 500)) &&
              (!('liveUrl' in data) || isEmptyOrHttpUrl(data.liveUrl, 500)) &&
+             (!('demoType' in data) || (data.demoType is string && data.demoType in validDemoTypes)) &&
+             (!('demoUrl' in data) || isEmptyOrHttpUrl(data.demoUrl, 500)) &&
              isOptionalString(data, 'privacyNote', 0, 2000) &&
              isOptionalString(data, 'accentColor', 0, 32) &&
              (!('order' in data) || data.order is number) &&
+             (!('showInSimpleView' in data) || data.showInSimpleView is bool) &&
              isStringInRange(data.createdAt, 1, 64) &&
              isStringInRange(data.updatedAt, 1, 64);
     }

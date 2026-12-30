@@ -1,8 +1,9 @@
-import { useState, type ChangeEvent } from 'react';
+import { useMemo, useState, type ChangeEvent } from 'react';
 import {
   ArrowDown,
   ArrowUp,
   Check,
+  ChevronDown,
   ImagePlus,
   Pencil,
   Plus,
@@ -12,6 +13,7 @@ import {
 } from 'lucide-react';
 import type { SkillGroup } from '@/data/portfolio';
 import { SKILL_ICON_PRESETS, SkillBrandBadge } from '@/components/ui/SkillBrandBadge';
+import { AdminGlassSelect, type GlassSelectOption } from './AdminGlassSelect';
 
 interface AdminSkillsTabProps {
   skillGroups: SkillGroup[];
@@ -61,6 +63,7 @@ export function AdminSkillsTab({
   onChange,
   onToast,
 }: AdminSkillsTabProps) {
+  const [expandedGroupIdx, setExpandedGroupIdx] = useState<number | null>(0);
   const [skillForm, setSkillForm] = useState<SkillDraftForm | null>(null);
 
   const updateGroup = (idx: number, patch: Partial<SkillGroup>) => {
@@ -73,6 +76,7 @@ export function AdminSkillsTab({
       onToast('err', 'Maximum 12 skill categories allowed.');
       return;
     }
+    const nextIdx = skillGroups.length;
     const next: SkillGroup = {
       name: 'New Skill Category',
       description: 'Short subtitle describing this skill group.',
@@ -80,8 +84,9 @@ export function AdminSkillsTab({
       skillIcons: {},
     };
     onChange([...skillGroups, next]);
+    setExpandedGroupIdx(nextIdx);
     setSkillForm({
-      groupIdx: skillGroups.length,
+      groupIdx: nextIdx,
       skillIdx: null,
       title: '',
       icon: '',
@@ -97,6 +102,11 @@ export function AdminSkillsTab({
     if (skillForm?.groupIdx === idx) {
       setSkillForm(null);
     }
+    if (expandedGroupIdx === idx) {
+      setExpandedGroupIdx(Math.max(0, idx - 1));
+    } else if (expandedGroupIdx !== null && expandedGroupIdx > idx) {
+      setExpandedGroupIdx(expandedGroupIdx - 1);
+    }
   };
 
   const moveCategory = (idx: number, dir: -1 | 1) => {
@@ -106,10 +116,16 @@ export function AdminSkillsTab({
     const [moved] = copy.splice(idx, 1);
     copy.splice(target, 0, moved);
     onChange(copy);
+    if (expandedGroupIdx === idx) {
+      setExpandedGroupIdx(target);
+    } else if (expandedGroupIdx === target) {
+      setExpandedGroupIdx(idx);
+    }
     if (skillForm) setSkillForm(null);
   };
 
   const openAddSkill = (groupIdx: number) => {
+    setExpandedGroupIdx(groupIdx);
     setSkillForm({ groupIdx, skillIdx: null, title: '', icon: '' });
   };
 
@@ -117,6 +133,7 @@ export function AdminSkillsTab({
     const group = skillGroups[groupIdx];
     const title = group.skills[skillIdx];
     const icon = group.skillIcons?.[title] || '';
+    setExpandedGroupIdx(groupIdx);
     setSkillForm({ groupIdx, skillIdx, title, icon });
   };
 
@@ -193,66 +210,82 @@ export function AdminSkillsTab({
   const isPresetIcon = (val: string) =>
     SKILL_ICON_PRESETS.some((p) => p.toLowerCase() === val.trim().toLowerCase());
 
+  const iconPresetOptions: GlassSelectOption[] = useMemo(
+    () => [
+      {
+        value: '',
+        label: 'Auto-match by Title (default)',
+        subtitle: 'Automatically selects matching brand SVG icon',
+        icon: <Sparkles className="h-3.5 w-3.5 text-teal-300" />,
+      },
+      ...SKILL_ICON_PRESETS.map((preset) => ({
+        value: preset,
+        label: preset,
+        dotClass: 'bg-teal-400/80 text-teal-400',
+      })),
+    ],
+    [],
+  );
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Clean Page Header */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h3 className="font-[var(--font-display)] text-lg font-bold text-white">
-            Technical Skills &amp; Subtitles
+          <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-teal-400">
+            01 · Portfolio Core
+          </p>
+          <h3 className="mt-1 font-[var(--font-display)] text-xl font-extrabold text-white">
+            Technical Skills ({skillGroups.length})
           </h3>
-          <p className="text-xs text-slate-400">
-            Manage all skill categories, subtitles, and individual skills with custom icons &amp; titles. Click <strong>Save Changes</strong> above to sync to both Simple View &amp; 3D View.
+          <p className="mt-1 text-xs text-slate-400">
+            Click any category to expand &amp; manage its subtitle, skills, and custom icons. Click <strong>Save Changes</strong> above to sync everywhere.
           </p>
         </div>
         <button
           type="button"
           onClick={addCategory}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-teal-500/20 px-3.5 py-2 text-xs font-bold text-teal-200 ring-1 ring-teal-400/40 hover:bg-teal-500/30 cursor-pointer"
+          className="console-snappy inline-flex h-10 items-center gap-1.5 rounded-xl bg-teal-400 px-4 text-xs font-extrabold text-slate-950 hover:opacity-95 cursor-pointer"
         >
-          <Plus className="h-3.5 w-3.5" />
+          <Plus className="h-4 w-4" />
           <span>Add Skill Category</span>
         </button>
       </div>
 
-      <div className="space-y-5">
+      {/* Collapsible Skill Category Cards */}
+      <div className="space-y-3.5">
         {skillGroups.map((group, gIdx) => {
+          const isOpen = expandedGroupIdx === gIdx;
           const isEditingThisGroup = skillForm?.groupIdx === gIdx;
 
           return (
-            <div
-              key={`skill-group-${gIdx}`}
-              className="rounded-2xl border border-white/10 bg-slate-950/60 p-4 sm:p-5 space-y-4"
-            >
-              {/* Category Header: Title + Subtitle + Reorder / Delete */}
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div className="grid flex-1 gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-teal-300">
-                      Category 0{gIdx + 1} · Title
-                    </label>
-                    <input
-                      type="text"
-                      value={group.name}
-                      onChange={(e) => updateGroup(gIdx, { name: e.target.value })}
-                      placeholder="e.g., Languages, Frameworks & Backend"
-                      className="h-9 w-full rounded-xl border border-white/10 bg-slate-900 px-3 text-xs font-semibold text-white outline-none focus:border-teal-400"
-                    />
+            <div key={`skill-group-${gIdx}`} className="admin-card overflow-hidden">
+              {/* Compact Summary Header */}
+              <div className="flex items-center justify-between gap-4 px-5 py-4">
+                <button
+                  type="button"
+                  onClick={() => setExpandedGroupIdx(isOpen ? null : gIdx)}
+                  className="flex min-w-0 flex-1 items-center gap-3.5 text-left cursor-pointer"
+                >
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-400/15 font-mono text-xs font-extrabold text-teal-300 ring-1 ring-teal-400/35">
+                    0{gIdx + 1}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="truncate text-sm font-bold text-white">
+                        {group.name || 'Untitled Category'}
+                      </p>
+                      <span className="rounded-full bg-white/8 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-300">
+                        {group.skills.length} skills
+                      </span>
+                    </div>
+                    <p className="mt-0.5 truncate text-xs text-slate-400">
+                      {group.description || 'No subtitle added yet'}
+                    </p>
                   </div>
-                  <div>
-                    <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                      Subtitle / Description
-                    </label>
-                    <input
-                      type="text"
-                      value={group.description}
-                      onChange={(e) => updateGroup(gIdx, { description: e.target.value })}
-                      placeholder="e.g., Core languages for mobile, backend, and databases."
-                      className="h-9 w-full rounded-xl border border-white/10 bg-slate-900 px-3 text-xs text-slate-200 outline-none focus:border-teal-400"
-                    />
-                  </div>
-                </div>
+                </button>
 
-                <div className="flex items-center gap-1.5 sm:pt-5">
+                <div className="flex shrink-0 items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => moveCategory(gIdx, -1)}
@@ -275,216 +308,257 @@ export function AdminSkillsTab({
                     type="button"
                     onClick={() => removeCategory(gIdx)}
                     title="Delete category"
-                    className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 cursor-pointer"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-500/12 text-rose-300 hover:bg-rose-500/25 cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
-                </div>
-              </div>
-
-              {/* Skills List with Live Icon + Title Preview */}
-              <div className="space-y-2.5 border-t border-white/10 pt-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                    Skills ({group.skills.length}) — click any skill to edit icon &amp; title
-                  </span>
                   <button
                     type="button"
-                    onClick={() => openAddSkill(gIdx)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-teal-200 hover:bg-teal-500/25 cursor-pointer"
+                    onClick={() => setExpandedGroupIdx(isOpen ? null : gIdx)}
+                    aria-label={isOpen ? 'Collapse category' : 'Expand category'}
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-slate-300 hover:text-white cursor-pointer"
                   >
-                    <Plus className="h-3 w-3" />
-                    <span>Add Skill</span>
+                    <ChevronDown
+                      className={`h-4 w-4 transition-transform duration-200 ${
+                        isOpen ? 'rotate-180 text-teal-300' : ''
+                      }`}
+                    />
                   </button>
                 </div>
-
-                {group.skills.length === 0 ? (
-                  <p className="rounded-xl border border-dashed border-white/10 px-4 py-3 text-center text-xs text-slate-500">
-                    No skills in this category yet. Click &quot;Add Skill&quot; to add an icon and title.
-                  </p>
-                ) : (
-                  <div className="flex flex-wrap gap-2">
-                    {group.skills.map((skill, sIdx) => {
-                      const isSelected =
-                        skillForm?.groupIdx === gIdx && skillForm?.skillIdx === sIdx;
-                      return (
-                        <div
-                          key={`${skill}-${sIdx}`}
-                          className={`group/item inline-flex items-center gap-1 rounded-xl p-0.5 transition-all ${
-                            isSelected ? 'ring-2 ring-teal-400 bg-teal-500/10' : ''
-                          }`}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => openEditSkill(gIdx, sIdx)}
-                            title="Edit skill icon & title"
-                            className="cursor-pointer text-left"
-                          >
-                            <SkillBrandBadge
-                              name={skill}
-                              icon={group.skillIcons?.[skill]}
-                              theme="dark"
-                              compact
-                            />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => openEditSkill(gIdx, sIdx)}
-                            aria-label={`Edit ${skill}`}
-                            className="flex h-6 w-6 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-teal-300 cursor-pointer"
-                          >
-                            <Pencil className="h-3 w-3" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => removeSkill(gIdx, sIdx)}
-                            aria-label={`Remove ${skill}`}
-                            className="flex h-6 w-6 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-500/20 hover:text-rose-300 cursor-pointer"
-                          >
-                            <X className="h-3 w-3" />
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
               </div>
 
-              {/* Inline Add / Edit Skill Drawer (Title + Icon Picker / Upload / URL / Emoji + Live Preview) */}
-              {isEditingThisGroup && skillForm && (
-                <div className="rounded-2xl border border-teal-400/35 bg-slate-900/95 p-4 space-y-3.5 shadow-lg">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-teal-300">
-                      <Sparkles className="h-3.5 w-3.5" />
-                      <span>
-                        {skillForm.skillIdx === null
-                          ? `Add Skill to "${group.name}"`
-                          : `Edit Skill in "${group.name}"`}
-                      </span>
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => setSkillForm(null)}
-                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-slate-400 hover:bg-white/5 hover:text-white cursor-pointer"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                      <span>Cancel</span>
-                    </button>
-                  </div>
-
-                  <div className="grid gap-3 md:grid-cols-12">
-                    {/* Skill Title */}
-                    <div className="md:col-span-4">
-                      <label className="mb-1 block text-[11px] font-medium text-slate-300">
-                        Skill Title *
-                      </label>
+              {/* Expanded Body */}
+              {isOpen && (
+                <div className="admin-panel-enter border-t border-white/10 bg-slate-950/40 p-6 space-y-6">
+                  {/* Category Title & Subtitle */}
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    <div>
+                      <label className="admin-label">Category Title</label>
                       <input
                         type="text"
-                        value={skillForm.title}
-                        onChange={(e) =>
-                          setSkillForm((p) => (p ? { ...p, title: e.target.value } : p))
-                        }
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            commitSkillForm();
-                          }
-                        }}
-                        placeholder="e.g., Python, Docker, Kotlin"
-                        className="h-9 w-full rounded-xl border border-white/15 bg-slate-950 px-3 text-xs text-white outline-none focus:border-teal-400"
+                        value={group.name}
+                        onChange={(e) => updateGroup(gIdx, { name: e.target.value })}
+                        placeholder="e.g., Languages, Frameworks & Backend"
+                        className="admin-input"
                       />
                     </div>
-
-                    {/* Built-in Brand Icon Preset Picker */}
-                    <div className="md:col-span-4">
-                      <label className="mb-1 block text-[11px] font-medium text-slate-300">
-                        Built-in Icon Preset
-                      </label>
-                      <select
-                        value={isPresetIcon(skillForm.icon) ? skillForm.icon : ''}
-                        onChange={(e) =>
-                          setSkillForm((p) => (p ? { ...p, icon: e.target.value } : p))
-                        }
-                        className="h-9 w-full rounded-xl border border-white/15 bg-slate-950 px-3 text-xs text-white outline-none focus:border-teal-400"
-                      >
-                        <option value="">Auto-match by Title (default)</option>
-                        {SKILL_ICON_PRESETS.map((preset) => (
-                          <option key={preset} value={preset}>
-                            {preset}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {/* Custom Icon Upload OR URL / Emoji */}
-                    <div className="md:col-span-4">
-                      <label className="mb-1 block text-[11px] font-medium text-slate-300">
-                        Custom Icon (Upload, URL, or Emoji)
-                      </label>
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          type="text"
-                          value={
-                            skillForm.icon.startsWith('data:image/')
-                              ? '[Uploaded Icon Image]'
-                              : skillForm.icon
-                          }
-                          onChange={(e) =>
-                            setSkillForm((p) => (p ? { ...p, icon: e.target.value } : p))
-                          }
-                          placeholder="https://... or ⚡"
-                          className="h-9 min-w-0 flex-1 rounded-xl border border-white/15 bg-slate-950 px-3 text-xs text-white outline-none focus:border-teal-400"
-                        />
-                        <label
-                          title="Upload custom icon image (PNG, SVG, JPG, WebP)"
-                          className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border border-teal-400/40 bg-teal-500/15 px-2.5 text-[11px] font-semibold text-teal-200 hover:bg-teal-500/25 cursor-pointer"
-                        >
-                          <ImagePlus className="h-3.5 w-3.5" />
-                          <span className="hidden sm:inline">Upload</span>
-                          <input
-                            type="file"
-                            accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                            onChange={handleUploadIcon}
-                            className="hidden"
-                          />
-                        </label>
-                      </div>
+                    <div>
+                      <label className="admin-label">Subtitle / Description</label>
+                      <input
+                        type="text"
+                        value={group.description}
+                        onChange={(e) => updateGroup(gIdx, { description: e.target.value })}
+                        placeholder="e.g., Core languages for mobile, backend, and databases."
+                        className="admin-input"
+                      />
                     </div>
                   </div>
 
-                  {/* Live Preview + Confirm Button */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3">
-                    <div className="flex items-center gap-2.5">
-                      <span className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
-                        Live Preview:
-                      </span>
-                      <SkillBrandBadge
-                        name={skillForm.title.trim() || 'Skill Title'}
-                        icon={skillForm.icon}
-                        theme="dark"
-                      />
-                      {skillForm.icon && (
+                  {/* Skills Grid with Live Icon + Title Preview */}
+                  <div className="space-y-4 border-t border-white/10 pt-5">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                          Skills in this Category ({group.skills.length})
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-slate-400">
+                          Click any skill badge below to change its title or brand icon.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => openAddSkill(gIdx)}
+                        className="console-snappy inline-flex h-9 items-center gap-1.5 rounded-xl bg-teal-500/18 px-3.5 text-xs font-bold text-teal-200 ring-1 ring-teal-400/35 hover:bg-teal-500/28 cursor-pointer"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        <span>Add Skill</span>
+                      </button>
+                    </div>
+
+                    {group.skills.length === 0 ? (
+                      <div className="rounded-2xl border border-dashed border-white/12 bg-slate-950/40 px-5 py-6 text-center text-xs text-slate-400">
+                        No skills in this category yet. Click <strong>Add Skill</strong> to add an icon and title.
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap gap-2.5">
+                        {group.skills.map((skill, sIdx) => {
+                          const isSelected =
+                            skillForm?.groupIdx === gIdx && skillForm?.skillIdx === sIdx;
+                          return (
+                            <div
+                              key={`${skill}-${sIdx}`}
+                              className={`inline-flex items-center gap-1 rounded-xl border p-1 transition-all ${
+                                isSelected
+                                  ? 'border-teal-400 bg-teal-500/15 ring-2 ring-teal-400/30'
+                                  : 'border-white/8 bg-slate-950/55 hover:border-white/15'
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => openEditSkill(gIdx, sIdx)}
+                                title="Edit skill icon & title"
+                                className="cursor-pointer text-left"
+                              >
+                                <SkillBrandBadge
+                                  name={skill}
+                                  icon={group.skillIcons?.[skill]}
+                                  theme="dark"
+                                  compact
+                                />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openEditSkill(gIdx, sIdx)}
+                                aria-label={`Edit ${skill}`}
+                                className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-teal-300 cursor-pointer"
+                              >
+                                <Pencil className="h-3 w-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => removeSkill(gIdx, sIdx)}
+                                aria-label={`Remove ${skill}`}
+                                className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-500/20 hover:text-rose-300 cursor-pointer"
+                              >
+                                <X className="h-3 w-3" />
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Clean Inline Add / Edit Skill Drawer */}
+                  {isEditingThisGroup && skillForm && (
+                    <div className="rounded-2xl border border-teal-400/35 bg-slate-950/92 p-5 sm:p-6 space-y-5 shadow-xl">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3.5">
+                        <p className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-teal-300">
+                          <Sparkles className="h-4 w-4" />
+                          <span>
+                            {skillForm.skillIdx === null
+                              ? `Add Skill to "${group.name}"`
+                              : `Edit Skill in "${group.name}"`}
+                          </span>
+                        </p>
                         <button
                           type="button"
-                          onClick={() => setSkillForm((p) => (p ? { ...p, icon: '' } : p))}
-                          className="text-[11px] text-slate-400 underline hover:text-rose-300 cursor-pointer"
+                          onClick={() => setSkillForm(null)}
+                          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 text-xs font-medium text-slate-300 hover:text-white cursor-pointer"
                         >
-                          Clear icon
+                          <X className="h-3.5 w-3.5" />
+                          <span>Cancel</span>
                         </button>
-                      )}
-                    </div>
+                      </div>
 
-                    <button
-                      type="button"
-                      onClick={commitSkillForm}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-teal-400 to-cyan-400 px-4 text-xs font-bold text-slate-950 shadow-md hover:opacity-95 cursor-pointer"
-                    >
-                      <Check className="h-3.5 w-3.5" />
-                      <span>
-                        {skillForm.skillIdx === null ? 'Add Skill' : 'Update Skill'}
-                      </span>
-                    </button>
-                  </div>
+                      <div className="grid gap-5 md:grid-cols-2">
+                        {/* Skill Title */}
+                        <div>
+                          <label className="admin-label">Skill Title *</label>
+                          <input
+                            type="text"
+                            value={skillForm.title}
+                            onChange={(e) =>
+                              setSkillForm((p) => (p ? { ...p, title: e.target.value } : p))
+                            }
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                commitSkillForm();
+                              }
+                            }}
+                            placeholder="e.g., Python, Docker, Kotlin"
+                            className="admin-input"
+                          />
+                        </div>
+
+                        {/* Built-in Brand Icon Preset Picker */}
+                        <div>
+                          <label className="admin-label">Built-in Icon Preset</label>
+                          <AdminGlassSelect
+                            value={isPresetIcon(skillForm.icon) ? skillForm.icon : ''}
+                            options={iconPresetOptions}
+                            accent="teal"
+                            searchable
+                            searchPlaceholder="Search brand icon..."
+                            ariaLabel="Built-in Icon Preset"
+                            onChange={(val) =>
+                              setSkillForm((p) => (p ? { ...p, icon: val } : p))
+                            }
+                          />
+                        </div>
+
+                        {/* Custom Icon Upload OR URL / Emoji */}
+                        <div className="md:col-span-2">
+                          <label className="admin-label">
+                            Custom Icon (Upload PNG/SVG, Paste URL, or Type Emoji)
+                          </label>
+                          <div className="flex flex-wrap items-center gap-2.5 sm:flex-nowrap">
+                            <input
+                              type="text"
+                              value={
+                                skillForm.icon.startsWith('data:image/')
+                                  ? '[Uploaded Icon Image Ready ✓]'
+                                  : skillForm.icon
+                              }
+                              onChange={(e) =>
+                                setSkillForm((p) => (p ? { ...p, icon: e.target.value } : p))
+                              }
+                              placeholder="https://... or ⚡"
+                              className="admin-input flex-1"
+                            />
+                            <label
+                              title="Upload custom icon image (PNG, SVG, JPG, WebP)"
+                              className="console-snappy inline-flex h-[2.7rem] shrink-0 items-center gap-2 rounded-[0.85rem] border border-teal-400/40 bg-teal-500/15 px-4 text-xs font-semibold text-teal-200 hover:bg-teal-500/25 cursor-pointer"
+                            >
+                              <ImagePlus className="h-4 w-4" />
+                              <span>Upload Icon</span>
+                              <input
+                                type="file"
+                                accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                                onChange={handleUploadIcon}
+                                className="hidden"
+                              />
+                            </label>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Live Preview + Confirm Button */}
+                      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-4">
+                        <div className="flex flex-wrap items-center gap-3">
+                          <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            Live Preview
+                          </span>
+                          <SkillBrandBadge
+                            name={skillForm.title.trim() || 'Skill Title'}
+                            icon={skillForm.icon}
+                            theme="dark"
+                          />
+                          {skillForm.icon && (
+                            <button
+                              type="button"
+                              onClick={() => setSkillForm((p) => (p ? { ...p, icon: '' } : p))}
+                              className="text-xs text-slate-400 underline hover:text-rose-300 cursor-pointer"
+                            >
+                              Clear icon
+                            </button>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={commitSkillForm}
+                          className="console-snappy inline-flex h-10 items-center gap-2 rounded-xl bg-gradient-to-r from-teal-400 to-cyan-400 px-5 text-xs font-extrabold text-slate-950 shadow-md hover:opacity-95 cursor-pointer"
+                        >
+                          <Check className="h-4 w-4" />
+                          <span>
+                            {skillForm.skillIdx === null ? 'Add Skill' : 'Update Skill'}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

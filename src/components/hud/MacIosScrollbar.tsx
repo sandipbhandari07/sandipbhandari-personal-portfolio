@@ -135,7 +135,7 @@ export function MacIosScrollbar({ active, routeKey = '' }: MacIosScrollbarProps)
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       onClick={handleTrackClick}
-      className="fixed bottom-0 right-0 top-0 z-40 w-6 select-none cursor-pointer"
+      className="pointer-events-none fixed bottom-0 right-0 top-0 z-40 w-6 select-none md:pointer-events-auto md:cursor-pointer"
     >
       {/* Subtle macOS frosted rail (only appears softly when hovered/dragging) */}
       <div
@@ -147,9 +147,9 @@ export function MacIosScrollbar({ active, routeKey = '' }: MacIosScrollbarProps)
         style={{ top: TRACK_TOP, bottom: TRACK_BOTTOM }}
       />
 
-      {/* Dynamic iPhone-style floating % pill next to thumb while scrolling/dragging */}
+      {/* Dynamic iPhone-style floating % pill next to thumb while scrolling/dragging (desktop/tablet only so it never overlaps mobile content) */}
       <div
-        className={`pointer-events-none absolute right-6 flex items-center rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold shadow-md backdrop-blur-md transition-[opacity,transform] duration-250 ${
+        className={`pointer-events-none absolute right-6 hidden items-center rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold shadow-md backdrop-blur-md transition-[opacity,transform] duration-250 md:flex ${
           scrolling || dragging
             ? 'translate-x-0 opacity-100'
             : 'translate-x-1.5 opacity-0'
